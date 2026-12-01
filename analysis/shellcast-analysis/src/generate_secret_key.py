@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Generate a secure secret key for ShellCast applications.
-This key should be used consistently across all applications (notification system and web apps).
+This key should be used consistently across all applications (notification system and
+web apps).
 """
 
 import secrets

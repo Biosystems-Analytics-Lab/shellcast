@@ -1,15 +1,14 @@
+"""User and developer email notifications (Gmail API) for the ShellCast forecasts."""
+
 import base64
-import glob
 import logging
 import os
-import os.path
+import re
 from datetime import datetime
 from email.message import EmailMessage
 
 import pandas as pd
 import utils
-from constants import PQPF_DATA_DIR
-from cryptography.fernet import Fernet
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -18,11 +17,29 @@ from googleapiclient.errors import HttpError
 from itsdangerous import URLSafeTimedSerializer
 from management import DirectoryConfig, NotificationConfig
 from sqlalchemy import create_engine
-from utils import execute_stored_procedure
 
 logger = logging.getLogger(__name__)
 
 PROB_CATS = {1: "Very Low", 2: "Low", 3: "Moderate", 4: "High", 5: "Very High"}
+# Spaces before each forecast line of a lease in the email body (HTML).
+INDENT = "&nbsp;" * 4
+
+
+def send_gmail_message(service, message):
+    """
+    Send an email with the Gmail API.
+    Args:
+        service: Gmail API service instance
+        message (EmailMessage): The message to send
+    Returns (dict): Sent message resource, including the message id.
+    """
+    encoded_message = base64.urlsafe_b64encode(message.as_bytes()).decode()
+    return (
+        service.users()
+        .messages()
+        .send(userId="me", body={"raw": encoded_message})
+        .execute()
+    )
 
 
 def user_wants_email_notifications(user):
@@ -53,12 +70,14 @@ def generate_unsubscribe_token(user_id, email, secret_key):
 
 def filter_users_by_preferences(users_data, prob_1d_only=False, state=None):
     """
-    Filter users for email notification: email_pref, email address, and probability threshold.
+    Filter users for email notification: email_pref, email address, and probability
+    threshold.
 
     Only email_pref and a non-empty email are required.
 
     Args:
-        users_data: Rows from SelectUserLeaseProbsToday (dicts with email_pref, email, prob_*).
+        users_data: Rows from SelectUserLeaseProbsToday (dicts with email_pref, email,
+            prob_*).
         prob_1d_only: If True, only compare prob_1d_perc to prob_pref (e.g. FL).
         state: State code (FL, SC, NC) — for logging only.
     Returns:
@@ -102,68 +121,14 @@ def filter_users_by_preferences(users_data, prob_1d_only=False, state=None):
                 f"3D: {user.get('prob_3d_perc')}"
             )
 
-        # Include user if they have email notifications enabled and meet probability thresholds
+        # Include user if they have email notifications enabled and meet probability
+        # thresholds
         if email_enabled and meets_probability_threshold:
             filtered_users.append(user)
             logger.debug(f"User {user.get('user_id')} added to filtered list")
 
     logger.info(f"Filtering complete. {len(filtered_users)} users meet the criteria")
     return filtered_users
-
-
-class Cipher:
-    def __init__(self, config: NotificationConfig):
-        self.config = config
-        self.key_file = os.path.join(
-            os.path.dirname(config.token_file), "encryption.key"
-        )
-        logger.info("Initialized Cipher with key file")
-
-    def get_or_create_encryption_key(self):
-        """Get the encryption key from file or create a new one."""
-        # Try to read from file first
-        if os.path.exists(self.key_file):
-            try:
-                with open(self.key_file, "rb") as f:
-                    key = f.read()
-                    logger.info("Encryption key loaded from file")
-                    return key
-            except Exception as e:
-                logger.error(f"Error reading encryption key file: {e}")
-                # If there's an error reading the file, we'll generate a new key
-
-        # Generate a new key if not found in file
-        logger.info("Generating new encryption key")
-        key = Fernet.generate_key()
-        try:
-            # Save the key to file
-            with open(self.key_file, "wb") as f:
-                f.write(key)
-            logger.info(f"Generated and saved new encryption key to {self.key_file}")
-        except Exception as e:
-            logger.error(f"Error saving encryption key: {e}")
-            raise
-
-        return key
-
-    def encrypt_token_data(self, token_data):
-        """Encrypt token data using Fernet encryption."""
-        logger.debug("Starting token encryption")
-        key = self.get_or_create_encryption_key()
-        f = Fernet(key)
-        encrypted_data = f.encrypt(token_data.encode())
-        logger.debug("Token encryption completed successfully")
-        utils.done_str
-        return encrypted_data
-
-    def decrypt_token_data(self, encrypted_data):
-        """Decrypt token data using Fernet encryption."""
-        logger.debug("Starting token decryption")
-        key = self.get_or_create_encryption_key()
-        f = Fernet(key)
-        decrypted_data = f.decrypt(encrypted_data).decode()
-        logger.debug("Token decryption completed successfully")
-        return decrypted_data
 
 
 class NotificationEmailContentGenerator:
@@ -185,10 +150,10 @@ class NotificationEmailContentGenerator:
             Dictionary of user data organized by user's email
             e.g. {
                 "example@example.com": [
-                    {"lease": "234567", "user_id": 1, "prob_1d_perc": 1, "prob_2d_perc": 1,
-                    "prob_3d_perc": 3},
-                    {"lease": "234890", "user_id": 1, "prob_1d_perc": 1, "prob_2d_perc": 1,
-                    "prob_3d_perc": 3},
+                    {"lease": "234567", "user_id": 1, "prob_1d_perc": 1,
+                    "prob_2d_perc": 1, "prob_3d_perc": 3},
+                    {"lease": "234890", "user_id": 1, "prob_1d_perc": 1,
+                    "prob_2d_perc": 1, "prob_3d_perc": 3},
                 ]
             }
         """
@@ -200,9 +165,6 @@ class NotificationEmailContentGenerator:
 
             email = data["email"]
             lease_id = data.get("lease_id")
-
-            # Use setdefault to initialize the list if email is new
-            user_leases = user_data_by_email.setdefault(email, [])
 
             # Safely get probability values using .get()
             prob_1d_perc = data.get("prob_1d_perc")
@@ -241,9 +203,10 @@ class NotificationEmailContentGenerator:
                     "prob_days": 3,
                 }
 
-            # Append if lease_data was created in one of the specific cases
+            # Add the lease if it was created in one of the specific cases. The email
+            # gets an entry only then, so no entry has an empty list of leases.
             if lease_data:
-                user_leases.append(lease_data)
+                user_data_by_email.setdefault(email, []).append(lease_data)
 
         return user_data_by_email
 
@@ -298,24 +261,31 @@ class NotificationEmailContentGenerator:
 
     def _generate_message(self, lease_data):
         """Generate message content based on probability days."""
+
+        def forecast(label, key):
+            category = PROB_CATS.get(int(lease_data.get(key)))
+            return f"{INDENT}<strong>{label}:</strong> {category}"
+
+        lease = f"<strong>Lease:</strong> {lease_data.get('lease')}<br>"
         if lease_data.get("prob_days") == 1:  # FL
-            return (
-                f"{self.notification_config.lease_template_today_only}<br><br>"
-                f"<strong>Lease:</strong> {lease_data.get('lease')}<br>"
-                f"&nbsp;&nbsp;&nbsp;&nbsp;<strong>Today:</strong> {PROB_CATS.get(int(lease_data.get('prob_1d_perc')))}\n"
-            )
+            template = self.notification_config.lease_template_today_only
+            lines = [forecast("Today", "prob_1d_perc")]
         elif lease_data.get("prob_days") == 3:
-            return (
-                f"{self.notification_config.lease_template}<br><br>"
-                f"<strong>Lease:</strong> {lease_data.get('lease')}<br>"
-                f"&nbsp;&nbsp;&nbsp;&nbsp;<strong>Today:</strong> {PROB_CATS.get(int(lease_data.get('prob_1d_perc')))}<br>"
-                f"&nbsp;&nbsp;&nbsp;&nbsp;<strong>Tomorrow:</strong> {PROB_CATS.get(int(lease_data.get('prob_2d_perc')))}<br>"
-                f"&nbsp;&nbsp;&nbsp;&nbsp;<strong>In 2 days:</strong> {PROB_CATS.get(int(lease_data.get('prob_3d_perc')))}\n"
-            )
-        return ""
+            template = self.notification_config.lease_template
+            lines = [
+                forecast("Today", "prob_1d_perc"),
+                forecast("Tomorrow", "prob_2d_perc"),
+                forecast("In 2 days", "prob_3d_perc"),
+            ]
+        else:
+            return ""
+        return f"{template}<br><br>{lease}{'<br>'.join(lines)}\n"
 
     def _generate_unsubscribe_link(self, user_id, email):
-        """Generate one-click unsubscribe link (handled by each state's web app /u/<token>)."""
+        """
+        Generate one-click unsubscribe link (handled by each state's web app
+        /u/<token>).
+        """
         base_url = self.notification_config.web_base_url
         try:
             token = generate_unsubscribe_token(
@@ -323,7 +293,8 @@ class NotificationEmailContentGenerator:
             )
             unsubscribe_url = f"{base_url}/u/{token}"
             return (
-                f"To unsubscribe from these notifications, <a href='{unsubscribe_url}'>Unsubscribe</a> or \n"
+                "To unsubscribe from these notifications, "
+                f"<a href='{unsubscribe_url}'>Unsubscribe</a> or \n"
                 f"visit <a href='{base_url}/preferences'>ShellCast Preferences</a>."
             )
         except Exception as e:
@@ -337,39 +308,28 @@ class NotificationEmailContentGenerator:
 class GmailServices:
     def __init__(self, config: NotificationConfig):
         self.config = config
-        self.cipher = Cipher(config)
         logger.info("Initialized GmailServices")
 
     def get_authenticated_gmail_service(self):
-        """Gets Gmail API service with proper authentication and token handling.
-
-        This function implements the OAuth2 flow for desktop applications:
-        1. Checks for existing token
-        2. Refreshes token if expired
-        3. Create a new token through user authentication if needed
-        4. Saves token for future use
+        """
+        Gmail API service with OAuth2 for a desktop app: load the saved token,
+        refresh it if expired, or open the browser once for a new token, then save
+        the token as plain JSON (gitignored).
 
         Returns:
             Gmail API service object
         """
         logger.info("Starting Gmail service authentication")
         creds = None
-        # The file token_2.json stores the user's access and refresh tokens, and is
-        # created automatically when the authorization flow completes for the first
-        # time.
         if os.path.exists(self.config.token_file):
             try:
-                with open(self.config.token_file, "rb") as token:
-                    encrypted_data = token.read()
-                    token_data = self.cipher.decrypt_token_data(encrypted_data)
-                    creds = Credentials.from_authorized_user_info(
-                        eval(token_data), self.config.scopes
-                    )
+                creds = Credentials.from_authorized_user_file(
+                    self.config.token_file, self.config.scopes
+                )
                 logger.info("Successfully loaded credentials from token file")
             except Exception as e:
-                logger.error(f"Error reading encrypted token file: {e}")
+                logger.error(f"Error reading token file: {e}")
 
-        # If there are no (valid) credentials available, let the user log in.
         if not creds or not creds.valid:
             if creds and creds.expired and creds.refresh_token:
                 logger.info("Refreshing expired credentials")
@@ -381,19 +341,15 @@ class GmailServices:
                 )
                 creds = flow.run_local_server(port=0)
 
-            # Save the encrypted credentials for the next run
             try:
-                token_data = creds.to_json()
-                encrypted_data = self.cipher.encrypt_token_data(token_data)
-                with open(self.config.token_file, "wb") as token:
-                    token.write(encrypted_data)
+                with open(self.config.token_file, "w", encoding="utf-8") as token:
+                    token.write(creds.to_json())
                 logger.info("Successfully saved new credentials")
             except Exception as e:
-                logger.error(f"Error saving encrypted token file: {e}")
+                logger.error(f"Error saving token file: {e}")
                 raise
 
         try:
-            # Build and return the Gmail service
             service = build("gmail", "v1", credentials=creds)
             logger.info("Successfully built Gmail service")
             return service
@@ -421,25 +377,13 @@ class GmailServices:
 
             # Set both plain text and HTML content
             # Convert HTML to plain text for text version
-            import re
-
             plain_text = re.sub(r"<[^>]+>", "", content)  # Remove HTML tags
             plain_text = plain_text.replace("&nbsp;", " ")  # Replace HTML entities
 
             message.set_content(plain_text)
             message.add_alternative(content, subtype="html")
 
-            # Encode the message
-            encoded_message = base64.urlsafe_b64encode(message.as_bytes()).decode()
-            create_message = {"raw": encoded_message}
-
-            # Send the message
-            send_message = (
-                service.users()
-                .messages()
-                .send(userId="me", body=create_message)
-                .execute()
-            )
+            send_message = send_gmail_message(service, message)
             logger.info(f"Message sent successfully. Message Id: {send_message['id']}")
             return send_message
 
@@ -512,7 +456,7 @@ class EmailNotification:
     def send(self):
         logger.info("[Send Notifications]")
         try:
-            user_data = execute_stored_procedure(
+            user_data = utils.execute_stored_procedure(
                 self.dir_config.connect_str, self.notification_config.stored_procedure
             )
             logger.info(f"Retrieved {len(user_data)} users from database")
@@ -577,98 +521,24 @@ class EmailNotification:
             raise
 
 
-class DevEmailNotificationFL:
-    """Sending emails to developers with attachments for FL ShellCast
-    This email is to assess the accuracy of the FL ShellCast model.
-
-    Args:
-        config_dirs: DirectoryConfig instance
-        config_notification: NotificationConfig instance
+def send_user_notifications(
+    dir_config, notification_config, state, prob_only_today=False
+):
     """
-
-    def __init__(self, config_dirs, config_notification):
-        self.config_dirs = config_dirs
-        self.config_notification = config_notification
-        self.sender = self.config_notification.sender
-        self.receivers = self.config_notification.dev_email_receivers.split(", ")
-        self.send_yes_no = self.config_notification.dev_send_email
-
-    @staticmethod
-    def get_fl_pqpf_csv_files():
-        """Get FL PQPF CSV files that contain 'lease' or 'tmp' in their filenames
-
-        Returns:
-            List of file paths for CSV files matching the criteria
-        """
-        matching_files = []
-
-        for file in glob.glob(os.path.join(PQPF_DATA_DIR, "fl/outputs", "*.csv")):
-            if any(keyword in file.lower() for keyword in ["lease", "tmp"]):
-                matching_files.append(file)
-        return matching_files
-
-    def dev_send_email_with_attachments(self, service, attachment_paths):
-        """Send an email with attachments
-        Args:
-            service: Gmail API service instance
-            attachment_paths: List of paths to attachment files
-        """
-        try:
-            # Send it to each receiver individually
-            for receiver in self.receivers:
-                message = EmailMessage()
-                message["From"] = self.sender
-                message["To"] = receiver
-                message["Subject"] = "FL ShellCast PQPF Analysis Results"
-                message.set_content(
-                    "Please find attached the latest PQPF analysis results."
-                )
-
-                # Add attachments
-                for attachment_path in attachment_paths:
-                    with open(attachment_path, "rb") as f:
-                        file_data = f.read()
-                        file_name = os.path.basename(attachment_path)
-                        message.add_attachment(
-                            file_data,
-                            maintype="application",
-                            subtype="octet-stream",
-                            filename=file_name,
-                        )
-
-                # Encode and send the message
-                encoded_message = base64.urlsafe_b64encode(message.as_bytes()).decode()
-
-                create_message = {"raw": encoded_message}
-                send_message = (
-                    service.users()
-                    .messages()
-                    .send(userId="me", body=create_message)
-                    .execute()
-                )
-                logger.debug(f"Message Id: {send_message['id']} sent to {receiver}")
-
-        except HttpError as error:
-            logger.error(
-                f"An error occurred while sending email with attachments: {error}"
-            )
-            raise
-
-    def send(self):
-        """Main function to handle Gmail operations"""
-        try:
-            g_services_instance = GmailServices(self.config_notification)
-            g_services = g_services_instance.get_authenticated_gmail_service()
-
-            attachment_paths = self.get_fl_pqpf_csv_files()
-            if len(attachment_paths) > 0:
-                self.dev_send_email_with_attachments(g_services, attachment_paths)
-                logger.info("Email sent to developers successfully")
-            else:
-                logger.info("No FL PQPF CSV files found")
-
-        except Exception as e:
-            logger.error(
-                f"An error occurred in email_notification_content_generator: {e}"
-            )
-            raise
+    Send the users' email notifications when they are enabled for the state. A failure
+    is logged and does not stop the run.
+    Args:
+        dir_config (DirectoryConfig): Directory and database configuration
+        notification_config (NotificationConfig): Notification settings
+        state (str): State abbreviation
+        prob_only_today (bool): Only the day 1 probability exists (FL)
+    """
+    if not notification_config.notifications_enabled:
+        logger.info(f"User notifications are disabled for {state} in configuration")
+        return
+    try:
+        EmailNotification(
+            dir_config, notification_config, state, prob_only_today=prob_only_today
+        ).send()
+    except Exception as e:
+        logger.error(f"Failed to send email notification: {str(e)}")

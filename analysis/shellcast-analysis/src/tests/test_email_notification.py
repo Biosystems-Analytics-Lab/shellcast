@@ -113,6 +113,14 @@ class TestEmailContentGeneration(unittest.TestCase):
     def test_fl_includes_unsubscribe_link(self):
         self._assert_has_unsubscribe("FL", prob_1d_only=True, token_link=True)
 
+    def test_no_content_without_lease_id(self):
+        row = create_test_data("NC", 1, "test@example.com")[0]
+        row["lease_id"] = None
+        generator = NotificationEmailContentGenerator(
+            self.notification_config, "NC", [row]
+        )
+        self.assertEqual(generator(), [])
+
     def test_no_content_without_email_pref(self):
         test_data = create_test_data("SC", 1, "test@example.com", email_pref=0)
         generator = NotificationEmailContentGenerator(
