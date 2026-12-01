@@ -1,0 +1,58 @@
+# From analysis/:
+#   docker compose build
+#   docker compose run --rm analysis
+#
+# Run an analysis with Cloud SQL open only while it runs (like analysis_run.sh):
+#   docker compose run --rm analysis bash /opt/shellcast/docker/run-with-proxy.sh python nc_main.py
+#
+# Scheduled run with cron inside a long-running container (6:40 AM Eastern: 11:40Z in
+# winter, 10:40Z in summer, see docker/crontab). It saves to Cloud SQL:
+#   docker compose up -d scheduler
+#   docker compose logs scheduler
+#   docker compose stop scheduler
+#
+# One-time setup on Windows:
+#   gcloud auth application-default login          (credentials mounted below)
+#   analysis/cloud-sql-proxy (Linux binary, v2.22.0, from cloud-sql-proxy-setup.sh)
+
+x-analysis-env: &analysis-env
+  GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/gcloud-adc.json
+  # Production runs on Eastern time; some code (e.g. FL XMRG window) uses local time.
+  TZ: America/New_York
+  PROJ_DATA: /usr/share/proj
+  PROJ_LIB: /usr/share/proj
+
+x-analysis-volumes: &analysis-volumes
+  - ./shellcast-analysis:/opt/shellcast/shellcast-analysis
+  - ./docker:/opt/shellcast/docker:ro
+  - ./cloud-sql-proxy:/opt/shellcast/cloud-sql-proxy:ro
+  - ${APPDATA}/gcloud/application_default_credentials.json:/run/secrets/gcloud-adc.json:ro
+
+services:
+  analysis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: shellcast-analysis:local
+    working_dir: /opt/shellcast/shellcast-analysis
+    environment: *analysis-env
+    volumes: *analysis-volumes
+    stdin_open: true
+    tty: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # cron runs in UTC so "40 11 * * *" is always 11:40Z (no daylight-saving drift); the
+  # crontab guard picks the 11:40Z (winter) or 10:40Z (summer) line. The job itself
+  # switches to Eastern time (docker/run-analysis-job.sh).
+  scheduler:
+    image: shellcast-analysis:local
+    working_dir: /opt/shellcast/shellcast-analysis
+    restart: unless-stopped
+    environment:
+      <<: *analysis-env
+      TZ: UTC
+    volumes: *analysis-volumes
+    command: ["bash", "/opt/shellcast/docker/scheduler-entrypoint.sh"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

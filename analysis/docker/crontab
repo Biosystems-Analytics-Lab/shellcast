@@ -1,0 +1,17 @@
+# Installed by docker/scheduler-entrypoint.sh. The scheduler container runs in UTC, so cron
+# times do not move with daylight saving time (the PPP forecast cycles are in UTC too).
+SHELL=/bin/bash
+# minute hour day month weekday  command
+#
+# Daily run at 6:40 AM Eastern all year, so the analysis ends before the 7 AM notification:
+#   winter (EST, UTC-5): 11:40Z      summer (EDT, UTC-4): 10:40Z
+# Cron has no season, so both lines fire every day and the "date +%z" guard (Eastern UTC
+# offset, -0500 in winter and -0400 in summer) lets only the right one run. "%" must be
+# written "\%" in a crontab.
+#
+# The job (run-analysis-job.sh) downloads the Florida rainfall data, then runs NC, SC and
+# FL and saves to Cloud SQL. The PPP cycle is chosen by the run time: the current UTC hour and the 3
+# before it, newest first (see PQPFProcs.get_files_to_download). The cycle and forecast
+# hours used are appended to logs/ppp_used.txt. Log cleanup runs at the end of the job.
+40 11 * * * [ "$(TZ=America/New_York date +\%z)" = "-0500" ] && /bin/bash /opt/shellcast/docker/run-analysis-job.sh >> /opt/shellcast/shellcast-analysis/logs/cron.log 2>&1
+40 10 * * * [ "$(TZ=America/New_York date +\%z)" = "-0400" ] && /bin/bash /opt/shellcast/docker/run-analysis-job.sh >> /opt/shellcast/shellcast-analysis/logs/cron.log 2>&1
