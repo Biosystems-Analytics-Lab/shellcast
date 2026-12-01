@@ -1,46 +1,39 @@
-import configparser
-import json
+"""Shared helpers: files, GDAL, HTTP download, database, and developer email."""
+
 import logging
 import os
 import re
 import shutil
-import smtplib
-import ssl
-import subprocess
 import sys
-from decimal import ROUND_HALF_DOWN, ROUND_HALF_UP, Decimal, localcontext
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
 from email.message import EmailMessage
-from ftplib import FTP, error_perm
 from typing import List
 
 import constants as ct
 import geopandas as gpd
+import numpy as np
 import pandas as pd
-from cryptography.fernet import Fernet
-from google.cloud import storage
 from osgeo import gdal
 from sqlalchemy import create_engine, text
 
 gdal.UseExceptions()
-config = configparser.ConfigParser()
-config.read(ct.CONFIG_INI)
 
 done_str = f"{'*' * 10} Done {'*' * 10}\n"
+not_saved_today_msg = (
+    f"Raw GRB files date is not today. {'!' * 5} DATA NOT SAVED IN DATABASE {'!' * 5}"
+)
 logger = logging.getLogger(__name__)
 
 
-def read_file(file_path):
-    with open(file_path, "rb") as rf:
-        data = rf.read()
-    return data
-
-
-def write_file(file_path, data):
-    with open(file_path, "wb") as wf:
-        wf.write(data)
-
-
 def error_log(err):
+    """
+    Log an exception with the file, line, and message of where it was raised.
+    Args:
+        err (Exception): Exception object
+    """
     trace = []
     tb = err.__traceback__
     while tb is not None:
@@ -64,62 +57,32 @@ def error_log(err):
 
 def error_process(message: str, error):
     """
-
+    Log an error and stop the run.
     Args:
         message: Error message for log
         error: Exception object
-
-    Returns:
-
     """
     logger.error(message)
     error_log(error)
-    # send_email(state, message)
     sys.exit(1)
 
 
 def get_connection_string(config_db, db_name):
-    connect_string = "mysql+pymysql://{}:{}@{}:{}/{}".format(
+    """Build the MySQL (PyMySQL) connection URL from a config section."""
+    return "mysql+pymysql://{}:{}@{}:{}/{}".format(
         config_db["DB_USER"],
         config_db["DB_PASS"],
         config_db["HOST"],
         config_db["PORT"],
         db_name,
     )
-    return connect_string
-
-
-def encrypt_json(input_json, output_path, key):
-    # If input_json is bytes, decode it to string first
-    if isinstance(input_json, bytes):
-        input_json = input_json.decode("utf-8")
-
-    # Now convert to JSON string
-    json_str = json.dumps(input_json)
-
-    # Encrypt and save
-    fernet = Fernet(key)
-    encrypted_data = fernet.encrypt(json_str.encode())
-
-    with open(output_path, "wb") as f:
-        f.write(encrypted_data)
-
-
-def decrypt_json(encrypted_data, key):
-    """Decrypts a JSON string that was encrypted using Fernet."""
-    # Load the key
-    fernet = Fernet(key)
-    # Decrypt the JSON string
-    decrypted_bytes = fernet.decrypt(encrypted_data)
-    # Decode the decrypted bytes to a string
-    decrypted_string = decrypted_bytes.decode("utf-8")
-    # Parse the decrypted string as JSON
-    decrypted_json = json.loads(decrypted_string)
-
-    return decrypted_json
 
 
 def create_directory(directory: str, delete=False) -> str:
+    """
+    Create a directory, or empty it when it exists and delete is True.
+    Returns (str): The directory path.
+    """
     exists = os.path.exists(directory)
     if exists and delete:
         delete_files(directory)
@@ -129,42 +92,13 @@ def create_directory(directory: str, delete=False) -> str:
 
 
 def delete_files(directory: str) -> None:
-    files = os.listdir(directory)
-    if len(files) > 0:
-        for fname in os.listdir(directory):
-            fpath = os.path.join(directory, fname)
-            try:
-                shutil.rmtree(fpath)
-            except OSError:
-                os.remove(fpath)
-
-
-def get_raw_grb_list(directory: str) -> List[str]:
-    grb_lst = []
-    for f in os.listdir(directory):
-        if f.endswith("grb"):
-            grb_lst.append(os.path.join(directory, f))
-    return grb_lst
-
-
-def cmd_subprocess(cmd: List[str]) -> None:
-    """
-    Runs CMD
-    Args:
-        cmd (List[str]): Commands in list format.
-    """
-    try:
-        proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE)
-        out, err = proc.communicate()
-        rc = proc.returncode
-    except Exception as e:
-        error_log(e)
-    else:
-        if rc:
-            msg = err.decode("utf-8")
-            logger.error(msg)
-            logger.error("PROCESS INCOMPLETE")
-            sys.exit(1)
+    """Delete everything (files and sub-directories) inside a directory."""
+    for fname in os.listdir(directory):
+        fpath = os.path.join(directory, fname)
+        try:
+            shutil.rmtree(fpath)
+        except OSError:
+            os.remove(fpath)
 
 
 def execute_stored_procedure(connection_string, procedure_name, *args):
@@ -214,10 +148,8 @@ def regex_find(regex: str, string: str):
 
     Returns (List[str]): List of matched strings when there are matches, otherwise
     returns None.
-
     """
-    pattern = re.compile(regex)
-    match = pattern.findall(string)
+    match = re.compile(regex).findall(string)
     if len(match) > 0:
         return match
 
@@ -226,12 +158,12 @@ def list_grbs_not_today(file_dir: str) -> List[str]:
     """
     Finds dated GRB and other than GRB files.
     Args:
-        file_dir (srt): File directory
+        file_dir (str): File directory
     """
     files = []
     for f in os.listdir(file_dir):
-        if f.endswith("grb"):
-            match = regex_find(ct.REG_PATTERN_TODAY, f)
+        if f.endswith(ct.GRB_EXTENSIONS):
+            match = regex_find(ct.TODAY, f)
             if match is None:  # GRB not today's data
                 files.append(f)
         else:  # File not GRB
@@ -262,34 +194,49 @@ def delete_outdated_grbs(file_dir: str) -> None:
 
 
 def list_files(f_dir, ext):
-    files = [os.path.join(f_dir, f) for f in os.listdir(f_dir) if f.endswith(ext)]
-    return files
+    """
+    List the files in a directory whose names end with an extension.
+    Args:
+        f_dir (str): Directory
+        ext (str | tuple[str]): Extension(s), e.g. ".tif" or ct.GRB_EXTENSIONS
+    Returns (List[str]): File paths.
+    """
+    return [os.path.join(f_dir, f) for f in os.listdir(f_dir) if f.endswith(ext)]
 
 
 def send_email(message, state=None):
+    """
+    Email the developers (Gmail API). Does nothing in a dry run.
+    Args:
+        message (str): Email text
+        state (str): State abbreviation, for the subject
+    """
+    if ct.dry_run():
+        logger.warning(f"DRY RUN: developer email NOT sent: {message}")
+        return
     try:
-        notif = config["Notification"]
-        em = EmailMessage()
-        em["From"] = notif["EMAIL_SENDER"]
-        em["To"] = notif["EMAIL_RECEIVER"]
-        if state:
-            em["Subject"] = f"{state} {notif['EMAIL_SUBJECT']}"
-        else:
-            em["Subject"] = f"{notif['EMAIL_SUBJECT']}"
+        # Same Gmail API sender and developer list ([FL.Developer] EMAIL_RECEIVER) as
+        # the FL developer email. Imported here because notifications imports utils.
+        from management import NotificationConfig
+        from notifications import GmailServices, send_gmail_message
 
-        em.set_content(message)
-        context = ssl.create_default_context()
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context) as smtp:
-            smtp.login(notif["EMAIL_SENDER"], notif["GMAIL_API_CREDENTIAL"])
-            smtp.sendmail(
-                notif["EMAIL_SENDER"], notif["EMAIL_RECEIVER"], em.as_string()
-            )
+        notif = NotificationConfig(state)
+        service = GmailServices(notif).get_authenticated_gmail_service()
+        for receiver in notif.dev_email_receivers.split(","):
+            em = EmailMessage()
+            em["From"] = notif.sender
+            em["To"] = receiver.strip()
+            em["Subject"] = f"{state or ''} ShellCast analysis alert".strip()
+            em.set_content(message)
+            send_gmail_message(service, em)
+        logger.info("Developer email sent.")
     except Exception as e:
         error_log(e)
         exit(1)
 
 
 def calculate_duration(start, stop):
+    """Log the start time, end time, and duration of a run."""
     elapsed = stop - start
     logger.info(f"Start:\t{start}")
     logger.info(f"End:\t\t{stop}")
@@ -297,6 +244,14 @@ def calculate_duration(start, stop):
 
 
 def run_gdal_to_tiff(in_fpath, out_fpath, band, tsrs=None):
+    """
+    Convert raster bands to a GeoTIFF, optionally reprojected.
+    Args:
+        in_fpath (str): Input raster path
+        out_fpath (str): GeoTIFF path
+        band (List[int]): Source bands
+        tsrs (str): Target spatial reference system (e.g. "EPSG:4326"), or None
+    """
     try:
         in_fname = os.path.basename(in_fpath).split(".")[0]
 
@@ -313,6 +268,7 @@ def run_gdal_to_tiff(in_fpath, out_fpath, band, tsrs=None):
 
 
 def run_gdal_resample(in_fpath, out_fpath, xres, yres, nodata):
+    """Resample a raster to the given cell size with bilinear interpolation."""
     try:
         in_fname = os.path.basename(in_fpath)
         out_fname = os.path.basename(out_fpath)
@@ -326,53 +282,122 @@ def run_gdal_resample(in_fpath, out_fpath, xres, yres, nodata):
         error_log(e)
 
 
-def round_half_up(num):
-    with localcontext() as ctx:
-        ctx.rounding = ROUND_HALF_UP
-        n = Decimal(num)
-        return n.to_integral_value()
-
-
-def round_half_down(num):
-    with localcontext() as ctx:
-        ctx.rounding = ROUND_HALF_DOWN
-        n = Decimal(num)
-        return n.to_integral_value()
-
-
-def download_grbs(grb_raw_dir, files, ftp_url, ftp_cwd) -> None:
+def http_get_text(url, timeout=60):
     """
-    Download PQPF GRB files from FTP.
+    Fetch a text/HTML page.
+    Returns (str): Page text. Raises urllib.error.HTTPError (e.g. 404) and URLError.
+    """
+    with urllib.request.urlopen(url, timeout=timeout) as resp:
+        return resp.read().decode("utf-8", errors="replace")
+
+
+def http_download(url, dest_path, retries=3, timeout=120):
+    """
+    Download a GRIB file over HTTP(S) with retries. The file is written to a temporary
+    ".part" file, checked for the GRIB magic bytes, and then moved into place, so a
+    partial or error-page download never ends up as a ".grib2" file.
     Args:
-        grb_raw_dir (str): Path to GRIB raw files
-        files (List[str]): List of GRB files
-        ftp_url (str): FTP URL
-        ftp_cwd (str): FTP current working directory
+        url (str): File URL
+        dest_path (str): Local file path
+        retries (int): Attempts before giving up
+        timeout (int): Seconds per request
     """
-    logger.info("[Download GRIBs from FTP]")
-    try:
-        if files:
-            ftp = FTP(ftp_url)
-            ftp.login()
-            ftp.encoding = "utf-8"
-            ftp.cwd(ftp_cwd)
-            for fname in files:
-                grb_path = os.path.join(grb_raw_dir, fname)
-                try:
-                    with open(grb_path, "wb") as f:
-                        ftp.retrbinary("RETR " + fname, f.write)
-                    logger.info(f"{fname} downloaded.")
+    tmp_path = f"{dest_path}.part"
+    last_err = None
+    for attempt in range(1, retries + 1):
+        try:
+            with (
+                urllib.request.urlopen(url, timeout=timeout) as resp,
+                open(tmp_path, "wb") as out,
+            ):
+                shutil.copyfileobj(resp, out)
+            with open(tmp_path, "rb") as chk:
+                if chk.read(4) != b"GRIB":
+                    raise ValueError(f"Not a GRIB file: {url}")
+            os.replace(tmp_path, dest_path)
+            return
+        except Exception as e:  # network errors, HTTP errors, bad content
+            last_err = e
+            logger.warning(f"Download attempt {attempt}/{retries} failed: {url} ({e})")
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            if attempt < retries:
+                time.sleep(2 * attempt)
+    raise last_err
 
-                except error_perm:
-                    print("ERR", fname)
-                    os.unlink(grb_path)
-            ftp.quit()
-        else:
-            logger.info("Skip download")
-        logger.info(done_str)
-    except Exception as e:
-        msg = "GRB file download failed."
-        error_process(msg, e)
+
+def crop_grib_to_geotiff(in_fpath, out_fpath, lon_we, lat_sn):
+    """
+    Crop a PQPF GRIB2 file to a longitude/latitude box and save it as GeoTIFF (band 1).
+
+    PPP files use JPEG2000 packing (GRIB2 template 5.40), which the wgrib2 builds used
+    here cannot decode, so cropping is done with GDAL instead of "wgrib2 -small_grib".
+    The result keeps the source Lambert grid (exact pixel window, no resampling).
+
+    Args:
+        in_fpath (str): GRIB2 file path
+        out_fpath (str): GeoTIFF file path
+        lon_we (str): Longitude range "west:east" (e.g. "-79:-75")
+        lat_sn (str): Latitude range "south:north" (e.g. "33:37")
+    """
+    west, east = (float(v) for v in lon_we.split(":"))
+    south, north = (float(v) for v in lat_sn.split(":"))
+    ds = gdal.Open(in_fpath)
+    try:
+        cropped = gdal.Translate(
+            out_fpath,
+            ds,
+            format="GTiff",
+            bandList=[1],
+            projWin=[west, north, east, south],
+            projWinSRS="EPSG:4326",
+        )
+        cropped.FlushCache()
+        cropped = None  # close the dataset so the file is complete on disk
+    finally:
+        ds = None
+
+
+def parse_pqpf_filename(fname):
+    """
+    Read the NOAA forecast hour and exceedance band from a local PQPF file name, e.g.
+    "ndfd_co_pp24ige1p00_2026112410f030.grib2" or the cropped
+    "sbs_ndfd_co_pp24ige1p00_2026112410f030.tif".
+    The hour is the real one on the NOAA file.
+    Returns (tuple[str, float] | None): (forecast hour such as "f030", band in inches)
+    or None.
+    """
+    match = re.search(r"ige(\d+p\d+)_\d{10}(f\d{3})", fname)
+    if not match:
+        return None
+    return match.group(2), float(match.group(1).replace("p", "."))
+
+
+def pqpf_day_tags(fnames):
+    """
+    Map the real forecast hours in a set of local PQPF file names to ShellCast days
+    (1-3). Files keep their NOAA forecast hour, so the day comes from the window end:
+    cycle hour + forecast hour (see ct.ppp_day_ends). Hours that are not a ShellCast
+    day are left out. In test mode the windows are not the real days: the earliest hour
+    is day 1, the next day 2, the next day 3.
+    Args:
+        fnames (Iterable[str]): PQPF file names (raw GRIB2 or cropped subsets)
+    Returns (dict[str, int]): Forecast hour -> day, e.g. {"f026": 1, "f062": 3}.
+    """
+    cycle_hours = {}
+    for f in fnames:
+        match = re.search(r"ige\d+p\d+_\d{8}(\d{2})(f\d{3})", os.path.basename(f))
+        if match:
+            cycle_hours[match.group(2)] = int(match.group(1))
+    if ct.ppp_test_mode():
+        return dict(zip(sorted(cycle_hours), (1, 2, 3)))
+    days = {}
+    for hour_tag, cycle_hour in cycle_hours.items():
+        end = cycle_hour + int(hour_tag[1:])
+        day = next((d for d in (1, 2, 3) if end in ct.ppp_day_ends(d)), None)
+        if day:
+            days[hour_tag] = day
+    return days
 
 
 def get_thresholds(lease_shp, thresholds_col_name):
@@ -387,66 +412,113 @@ def get_thresholds(lease_shp, thresholds_col_name):
     logger.info("[Get unique rainfall thresholds]")
     try:
         gdf = gpd.read_file(lease_shp)
-        thresholds = sorted(
-            gdf[thresholds_col_name].unique()
-        )  # Returns list of class numpy.float64
-        if len(thresholds) > 0:
-            thresholds_num = [float(threshold) for threshold in thresholds]
-            thresholds_str = ", ".join([str(threshold) for threshold in thresholds])
-            logger.info(f"Thresholds: {thresholds_str}")
-            logger.info(done_str)
-            return thresholds_num
-        else:
-            raise
+        thresholds = sorted(float(t) for t in gdf[thresholds_col_name].unique())
+        if not thresholds:
+            raise ValueError(f"No rainfall thresholds in {lease_shp}")
+        logger.info(f"Thresholds: {', '.join(str(t) for t in thresholds)}")
+        logger.info(done_str)
+        return thresholds
     except Exception as e:
         msg = "Failed to get rainfall thresholds."
         error_process(msg, e)
 
 
-def set_conditions_list(values):
-    return [values >= 0.9, values >= 0.75, values >= 0.5, values >= 0.25, values < 0.25]
+def point_coords(geometry):
+    """
+    List the (x, y) coordinates of point geometries, for sampling a raster.
+    Args:
+        geometry (Iterable[shapely.geometry.Point]): e.g. a GeoDataFrame's geometry
+    """
+    return [(pt.x, pt.y) for pt in geometry]
 
 
-def db_connection_test(connect_str):
+def probability_category(values):
+    """
+    Categorize mean probabilities (0-1) with ct.CATEGORY_LABELS:
+        >= 0.9   Very High  5
+        >= 0.75  High       4
+        >= 0.5   Moderate   3
+        >= 0.25  Low        2
+        < 0.25   Very Low   1
+    Args:
+        values (pd.Series): Probabilities
+    Returns (np.ndarray): Category for each value.
+    """
+    conditions = [
+        values >= 0.9,
+        values >= 0.75,
+        values >= 0.5,
+        values >= 0.25,
+        values < 0.25,
+    ]
+    return np.select(conditions, ct.CATEGORY_LABELS)
+
+
+def db_connection_test(connect_str, state=None):
+    """Open and close a database connection; email the developers if it fails."""
     logger.info("[DB connection test]")
     try:
         engine = create_engine(connect_str)
         conn = engine.connect()
-        # tables = conn.execute('SHOW TABLES;')
-        # print(tables.all())
         conn.close()
         engine.dispose()
         logger.info(f"{'*' * 10} Connected {'*' * 10}\n")
     except Exception as e:
         msg = "DB connection failed."
+        send_email(f"{state} analysis ran but cannot save: {msg} {e}", state)
         error_process(msg, e)
 
 
-def save_to_db(connect_str, csv_path) -> None:
+def save_to_db(connect_str, csv_path, state=None) -> None:
     """
-    Saves the data to DB.
+    Saves the data to DB. The developers are emailed when nothing is saved: no CSV, an
+    empty CSV, the save failed, or the rows in the database afterwards do not match the
+    CSV.
     Args:
         connect_str (str): DB connection string
         csv_path (str): CMU probabilities CSV file path
+        state (str): State abbreviation, for the email
     """
     logger.info("[Save to DB]")
+    if ct.dry_run():
+        logger.warning("DRY RUN: results are NOT saved to the database.")
+        return
+    problem = None
     try:
         engine = create_engine(connect_str)
-        if os.path.exists(csv_path):
+        if not os.path.exists(csv_path):
+            problem = f"CSV file not found: {csv_path}"
+        else:
             df = pd.read_csv(csv_path, index_col=False)
-            if len(df.index) > 0:
+            if len(df.index) == 0:
+                problem = f"CSV file has no rows: {csv_path}"
+            else:
                 with engine.begin() as conn:
                     conn.execute(text("CALL DeleteCmuProbsToday()"))
                     df.to_sql(
                         "cmu_probabilities", con=conn, if_exists="append", index=False
                     )
-                    queryset = conn.execute(text("CALL SelectCmuProbsToday()"))
-                    if queryset.rowcount == len(df.index):
-                        logger.info(f"{queryset.rowcount} rows added to DB.")
+                    saved = conn.execute(
+                        text(
+                            "SELECT COUNT(*) FROM cmu_probabilities "
+                            "WHERE DATE(created) = CURDATE()"
+                        )
+                    ).scalar()
+                if saved == len(df.index):
+                    logger.info(f"{saved} rows added to DB.")
+                else:
+                    problem = (
+                        f"{saved} rows in the database for today, but the CSV has "
+                        f"{len(df.index)}"
+                    )
         logger.info(done_str)
     except Exception as e:
         msg = "Save to DB failed."
+        send_email(f"{state} analysis ran but the data was NOT saved: {msg} {e}", state)
         error_process(msg, e)
+    if problem:
+        logger.error(f"Data not saved correctly: {problem}")
+        send_email(f"{state} analysis ran but the data was NOT saved: {problem}", state)
 
 
 def convert_date_string(date_str):
@@ -460,8 +532,6 @@ def convert_date_string(date_str):
     Returns:
         dict: Dictionary with 'start' and 'end' datetime objects
     """
-    from datetime import datetime
-
     today = datetime.today()
     date_lst = date_str.split("-")
     dates = {"start": None, "end": None}
@@ -490,6 +560,7 @@ def convert_date_string(date_str):
 
 
 def is_season(date_today, start, end):
+    """True when date_today is within start and end (dates or datetimes), inclusive."""
     # Convert datetime objects to date objects for comparison
     if hasattr(date_today, "date"):
         date_today = date_today.date()
@@ -498,17 +569,4 @@ def is_season(date_today, start, end):
     if hasattr(end, "date"):
         end = end.date()
 
-    if start <= date_today <= end:
-        return True
-    else:
-        return False
-
-
-def download_files_from_gcloud_bucket(bucket_name, local_dir):
-    storage_client = storage.Client()
-    bucket = storage_client.get_bucket(bucket_name)
-    blobs = bucket.list_blobs()
-    for blob in blobs:
-        if not blob.name.endswith("/"):
-            local_path = os.path.join(local_dir, blob.name.split("/")[-1])
-            blob.download_to_filename(filename=str(local_path))
+    return start <= date_today <= end

@@ -1,4 +1,6 @@
-#!/bin/sh
+#!/bin/bash
+# bash is required for the arithmetic for-loop below. /bin/sh is dash on
+# Linux, including the analysis container.
 
 # Add this for "cdo command not found" problem via cron
 PATH="/usr/local/bin:/usr/bin:/bin"
@@ -9,7 +11,16 @@ INTERMEDIATE_DIR=$PWD'/data/tp/fl/intermediate'
 TP_OUTPUTS_DIR=$PWD'/data/tp/fl/outputs'
 INTERMEDIATE_PROC_DIR=$INTERMEDIATE_DIR'/procs'
 CNV_GRIB2_DIR=$INTERMEDIATE_DIR'/cnvgrib2'
-NCEPLIB=$PWD'/ncep-lib-utils/nceplibs/bin'
+# Local macOS build from setup-florida-dev.sh, or cnvgrib on PATH (container).
+LOCAL_CNVGRIB=$PWD'/ncep-lib-utils/nceplibs/bin/cnvgrib'
+if [ -x "$LOCAL_CNVGRIB" ]; then
+  CNVGRIB=$LOCAL_CNVGRIB
+elif command -v cnvgrib >/dev/null 2>&1; then
+  CNVGRIB=$(command -v cnvgrib)
+else
+  echo "Error: cnvgrib not found (looked for $LOCAL_CNVGRIB and PATH)"
+  exit 1
+fi
 
 rm -rf $CNV_GRIB2_DIR
 mkdir $CNV_GRIB2_DIR
@@ -17,12 +28,12 @@ mkdir $CNV_GRIB2_DIR
 # Convert GRIB1  to GRIB2
 counter=0
 raw_gribs=`ls $RAW_DATA_DIR/*.grb`
-count_gribs=`ls $RAW_DATA_DIR | wc -l`
+count_gribs=`ls $RAW_DATA_DIR/*.grb | wc -l`
 echo "Number of GRIB1 files: $count_gribs"
 for grib in $raw_gribs
 do
   fname=`basename $grib`
-  `$NCEPLIB/cnvgrib -g12 $grib $CNV_GRIB2_DIR/$fname`
+  `$CNVGRIB -g12 $grib $CNV_GRIB2_DIR/$fname`
   counter=$((counter+1))
 done
 

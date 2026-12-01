@@ -1,14 +1,28 @@
+"""Logging setup: console plus rotating info and error log files per state."""
+
 import logging.config
 import os
 from pathlib import Path
 
-import yaml
-
 LOGS_DIR = str(Path(Path().absolute().parent, "logs"))
 
 
+def _rotating_file_handler(state, level, file_name):
+    """Config of a handler writing to logs/<state>/<file_name> (10 MB, 20 backups)."""
+    return {
+        "level": level,
+        "class": "logging.handlers.RotatingFileHandler",
+        "formatter": "standard",
+        "filename": os.path.join(LOGS_DIR, state.lower(), file_name),
+        "maxBytes": 10485760,
+        "backupCount": 20,
+        "encoding": "utf8",
+    }
+
+
 def set_logging_config(state):
-    logging_config = {
+    """Logging dictConfig for a state."""
+    return {
         "version": 1,
         "disable_existing_loggers": False,
         "formatters": {
@@ -22,24 +36,8 @@ def set_logging_config(state):
                 "class": "logging.StreamHandler",
                 "formatter": "standard",
             },
-            "info_file_handler": {
-                "level": "INFO",
-                "class": "logging.handlers.RotatingFileHandler",
-                "formatter": "standard",
-                "filename": os.path.join(LOGS_DIR, state.lower(), "info.log"),
-                "maxBytes": 10485760,
-                "backupCount": 20,
-                "encoding": "utf8",
-            },
-            "error_file_handler": {
-                "level": "ERROR",
-                "class": "logging.handlers.RotatingFileHandler",
-                "formatter": "standard",
-                "filename": os.path.join(LOGS_DIR, state.lower(), "error.log"),
-                "maxBytes": 10485760,
-                "backupCount": 20,
-                "encoding": "utf8",
-            },
+            "info_file_handler": _rotating_file_handler(state, "INFO", "info.log"),
+            "error_file_handler": _rotating_file_handler(state, "ERROR", "error.log"),
         },
         "loggers": {
             "": {
@@ -50,32 +48,16 @@ def set_logging_config(state):
         },
     }
 
-    return logging_config
-
 
 def create_log_files(state):
+    """Create the state's log directory and empty info.log and error.log files."""
     log_dir = os.path.join(LOGS_DIR, state.lower())
-    info_log_fpath = os.path.join(log_dir, "info.log")
-    error_log_fpath = os.path.join(log_dir, "error.log")
-    log_files = [info_log_fpath, error_log_fpath]
-    if not os.path.exists(log_dir):
-        os.makedirs(log_dir)
-
-    for log_file in log_files:
-        if not os.path.exists(log_file):
-            log_file = open(log_file, "w")
-            log_file.close()
+    os.makedirs(log_dir, exist_ok=True)
+    for file_name in ("info.log", "error.log"):
+        Path(log_dir, file_name).touch()
 
 
 def setup_logger(state):
-    logging_config = set_logging_config(state)
-    logging.config.dictConfig(logging_config)
-    logging.captureWarnings(True)
-
-
-def setup_logger_yaml(logging_yaml_fpath):
-    with open(logging_yaml_fpath, "r") as stream:
-        config = yaml.load(stream, Loader=yaml.FullLoader)
-
-    logging.config.dictConfig(config)
+    """Configure logging for a state and send warnings to the log."""
+    logging.config.dictConfig(set_logging_config(state))
     logging.captureWarnings(True)

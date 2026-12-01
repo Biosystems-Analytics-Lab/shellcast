@@ -6,14 +6,27 @@ Uses properties for better encapsulation and control over directory paths.
 import configparser
 import logging
 import os
-import platform
 from datetime import datetime
 
 import pytz
 import utils
-from constants import CONFIG_INI, PQPF_DATA_DIR, ROOT_DIR, TP_DATA_DIR
+from constants import (
+    CONFIG_INI,
+    PQPF_DATA_DIR,
+    ROOT_DIR,
+    dry_run,
+    grb_raw_subdir,
+)
 
 logger = logging.getLogger(__name__)
+
+_SHELLCAST_DETAILS = "Visit https://go.ncsu.edu/shellcast for details."
+
+
+def _load_config() -> configparser.ConfigParser:
+    config = configparser.ConfigParser()
+    config.read(CONFIG_INI)
+    return config
 
 
 class DirectoryConfig:
@@ -27,15 +40,9 @@ class DirectoryConfig:
         """
         self._state = state.upper()
         self._db = db
-        self._config = configparser.ConfigParser()
-        self._config.read(CONFIG_INI)
+        self._config = _load_config()
         self._date_today = datetime.now(pytz.timezone("America/New_York")).date()
         self._data_root = os.path.join(PQPF_DATA_DIR, self._state.lower())
-
-    @property
-    def os_type(self) -> str:
-        """Operating system type."""
-        return "Other" if platform.system() == "Darwin" else "Windows"
 
     @property
     def state(self) -> str:
@@ -69,38 +76,34 @@ class DirectoryConfig:
         """Directory for input files."""
         return os.path.join(self._data_root, "inputs")
 
+    def _cleared_path(self, *parts: str) -> str:
+        """Join under data_root (or absolute parts) and recreate empty."""
+        return utils.create_directory(os.path.join(*parts), delete=True)
+
     @property
     def outputs_dir(self) -> str:
-        """Directory for output files."""
-        return utils.create_directory(
-            os.path.join(self._data_root, "outputs"), delete=True
-        )
+        """Directory for output files (emptied on each access)."""
+        return self._cleared_path(self._data_root, "outputs")
 
     @property
     def grb_raw_dir(self) -> str:
         """Directory for raw GRIB files."""
-        return utils.create_directory(os.path.join(PQPF_DATA_DIR, "raw"))
+        return utils.create_directory(os.path.join(PQPF_DATA_DIR, grb_raw_subdir()))
 
     @property
     def intermediate_dir(self) -> str:
-        """Directory for intermediate processing files."""
-        return utils.create_directory(
-            os.path.join(self._data_root, "intermediate"), delete=True
-        )
+        """Directory for intermediate processing files (emptied on each access)."""
+        return self._cleared_path(self._data_root, "intermediate")
 
     @property
     def grb_subsets_dir(self) -> str:
-        """Directory for subset GRIB files."""
-        return utils.create_directory(
-            os.path.join(self._data_root, "intermediate", "subsets"), delete=True
-        )
+        """Directory for subset GRIB files (emptied on each access)."""
+        return self._cleared_path(self._data_root, "intermediate", "subsets")
 
     @property
     def tiffs_dir(self) -> str:
-        """Directory for TIFF files."""
-        return utils.create_directory(
-            os.path.join(self._data_root, "intermediate", "tiffs"), delete=True
-        )
+        """Directory for TIFF files (emptied on each access)."""
+        return self._cleared_path(self._data_root, "intermediate", "tiffs")
 
     @property
     def lease_shp(self) -> str:
@@ -109,38 +112,34 @@ class DirectoryConfig:
             self._data_root, "inputs", self._config[self._state]["LEASE_SHP"]
         )
 
-    @property
-    def bucket_name(self) -> str:
-        """GCP bucket name."""
-        return self._config["gcp.bucket"]["BUCKET_NAME"]
-
-    @property
-    def tp_intermediate_dir(self) -> str:
-        """Directory for total precipitation intermediate processing files."""
-        return utils.create_directory(
-            os.path.join(TP_DATA_DIR, "intermediate"), delete=True
-        )
-
 
 class NotificationConfig:
+    """Notification settings from the configuration file, plus message templates."""
+
     def __init__(self, state: str = None):
-        self.config = configparser.ConfigParser()
-        self.config.read(CONFIG_INI)
+        self.config = _load_config()
         self._state = state
+
+    def _notification_section(self):
+        """Return ``{STATE}.Notification`` section if present, else None."""
+        if not self._state:
+            return None
+        key = f"{self._state}.Notification"
+        return self.config[key] if key in self.config else None
 
     @property
     def notifications_enabled(self):
+        """True when user notifications are on for the state (never in a dry run)."""
+        if dry_run():
+            logger.warning("DRY RUN: notifications are disabled.")
+            return False
         if not self._state:
             logger.warning("No state specified for notification settings")
             return False
 
-        # Check state-specific setting
-        state_key = f"{self._state}.Notification"
-        if (
-            state_key in self.config
-            and "ENABLE_NOTIFICATIONS" in self.config[state_key]
-        ):
-            return self.config[state_key].getboolean("ENABLE_NOTIFICATIONS")
+        section = self._notification_section()
+        if section is not None and "ENABLE_NOTIFICATIONS" in section:
+            return section.getboolean("ENABLE_NOTIFICATIONS")
 
         logger.warning(f"No notification setting found for {self._state}")
         return False
@@ -162,10 +161,6 @@ class NotificationConfig:
         return ["https://www.googleapis.com/auth/gmail.send"]
 
     @property
-    def encryption_key_env(self):
-        return "SHELLCAST_TOKEN_KEY"
-
-    @property
     def sender(self):
         return self.config["Notification"]["EMAIL_SENDER"]
 
@@ -174,32 +169,24 @@ class NotificationConfig:
         return "{} ShellCast Forecasts for {}"
 
     @property
-    def charset(self):
-        return "UTF-8"
-
-    @property
-    def notification_header(self):
-        return "https://go.ncsu.edu/shellcast\n\n"
-
-    @property
     def lease_template(self):
         return (
-            "One or more of your leases is at risk of closing today, tomorrow or in 2 days.\n"
-            "Visit https://go.ncsu.edu/shellcast for details."
+            "One or more of your leases is at risk of closing today, tomorrow or in "
+            f"2 days.\n{_SHELLCAST_DETAILS}"
         )
 
     @property
     def lease_template_today_only(self):
         return (
             "One or more of your leases is at risk of closing today\n"
-            "Visit https://go.ncsu.edu/shellcast for details."
+            f"{_SHELLCAST_DETAILS}"
         )
 
     @property
     def notification_footer(self):
         return (
-            "\nThese predictions are in no way indicative of whether or not a lease will actually be "
-            "temporarily closed for harvest."
+            "\nThese predictions are in no way indicative of whether or not a lease "
+            "will actually be temporarily closed for harvest."
         )
 
     @property
@@ -207,58 +194,26 @@ class NotificationConfig:
         return self.config["FL.Developer"]["EMAIL_RECEIVER"]
 
     @property
-    def dev_send_email(self):
-        return self.config["FL.Developer"]["SEND_EMAIL_TO_DEVELOPER"]
-
-    @property
-    def cmu_stored_procedure(self):
-        """Get the stored procedure name for CMU probabilities"""
-        return self.config["CMU.Developer"]["STORED_PROCEDURE"]
-
-    @property
-    def cmu_dev_email_receivers(self):
-        """Get the list of developer email receivers for CMU notifications"""
-        return self.config["CMU.Developer"]["EMAIL_RECEIVER"]
-
-    @property
-    def cmu_dev_send_email(self):
-        """Get whether to send CMU developer notifications"""
-        return self.config["CMU.Developer"]["SEND_EMAIL_TO_DEVELOPER"]
-
-    @property
     def web_base_url(self):
-        """Get the web base URL for the current state"""
+        """State web base URL from [Web] WEB_URL_{STATE} in analysis_settings.ini."""
         if not self._state:
             logger.warning("No state specified for web URL")
-            return "https://ncsu-shellcast.appspot.com"
-
-        # State-specific URLs
-        state_urls = {
-            "NC": "https://ncsu-shellcast.appspot.com",
-            "SC": "https://shellcast-sc-dot-ncsu-shellcast.appspot.com",
-            "FL": "https://shellcast-fl-dot-ncsu-shellcast.appspot.com",
-        }
-
-        return state_urls.get(self._state.upper(), "https://ncsu-shellcast.appspot.com")
+            return ""
+        key = f"WEB_URL_{self._state.upper()}"
+        if "Web" in self.config and key in self.config["Web"]:
+            return self.config["Web"][key].strip()
+        logger.warning(f"No {key} in [Web] section of analysis_settings.ini")
+        return ""
 
     @property
     def secret_key(self):
-        """Get the secret key for token generation"""
-        import os
-
-        # Check environment variable first (for production)
+        """Secret key for unsubscribe tokens (env, then state INI, then shared)."""
         env_key = os.environ.get("EMAIL_SECRET_KEY")
         if env_key:
             return env_key
 
-        # Check state-specific secret key
-        if self._state:
-            state_key = f"{self._state}.Notification"
-            if (
-                state_key in self.config
-                and "EMAIL_SECRET_KEY" in self.config[state_key]
-            ):
-                return self.config[state_key]["EMAIL_SECRET_KEY"]
+        section = self._notification_section()
+        if section is not None and "EMAIL_SECRET_KEY" in section:
+            return section["EMAIL_SECRET_KEY"]
 
-        # Fallback to default notification secret key
         return self.config["Notification"]["EMAIL_SECRET_KEY"]
