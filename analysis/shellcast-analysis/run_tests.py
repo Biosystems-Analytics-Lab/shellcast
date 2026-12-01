@@ -16,22 +16,9 @@ def run_test(test_file):
     print(f"{'=' * 60}")
 
     try:
-        # Determine the working directory for this test
-        if test_file in [
-            "src/tests/test_email_content.py",
-            "src/tests/test_unsubscribe.py",
-        ]:
-            # These tests need to run from the src directory
-            working_dir = "src"
-            test_path = "tests/" + os.path.basename(test_file)
-        else:
-            # Other tests can run from the root directory
-            working_dir = "."
-            test_path = test_file
-
-        # Run the test file
+        # Run the test file from the root directory
         result = subprocess.run(
-            [sys.executable, test_path], capture_output=True, text=True, cwd=working_dir
+            [sys.executable, test_file], capture_output=True, text=True, cwd="."
         )
 
         if result.returncode == 0:

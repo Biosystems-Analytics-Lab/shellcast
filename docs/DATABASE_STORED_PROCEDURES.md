@@ -424,7 +424,7 @@ Even though analysis Python already calls them, operators sometimes run the same
 | Setting | Location | Status |
 |---------|----------|--------|
 | `[Notification] DB_STORED_PROCEDURE` | `analysis_settings.ini` | **Used** — name passed to `execute_stored_procedure()` |
-| `[CMU.Developer] STORED_PROCEDURE` | Referenced in `management.py` as `cmu_stored_procedure` | **Unused** — property exists; no caller in the repo. CMU daily load uses hard-coded `DeleteCmuProbsToday` / `SelectCmuProbsToday` in `save_to_db()` |
+| `[CMU.Developer] STORED_PROCEDURE` | Was read by `management.py` (`cmu_stored_procedure`, since removed) | **Unused** — nothing reads it. CMU daily load uses hard-coded `DeleteCmuProbsToday` / `SelectCmuProbsToday` in `save_to_db()` |
 
 ---
 

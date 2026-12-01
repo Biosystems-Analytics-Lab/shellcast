@@ -1,0 +1,41 @@
+.git
+**/.git
+**/__pycache__
+**/*.pyc
+**/.venv
+**/venv
+**/.DS_Store
+**/*.grb
+
+# Local env and settings with secrets
+.env
+.env.*
+shellcast-analysis/analysis_settings.ini
+shellcast-analysis/analysis_paths.sh
+
+# Proxy binary is mounted at runtime, not baked into the image
+cloud-sql-proxy*
+sqlauth*
+
+# Credential / token / key material
+**/*credential*
+**/*token*
+**/*encrypt*
+**/*secret*
+!**/*generate_secret_key.py
+**/encryption.key
+**/gmail-api*.json
+**/*service-account*.json
+**/*service_account*.json
+**/application_default_credentials.json
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.key
+**/app.yaml
+
+# Runtime / local data (not needed in the image build context)
+shellcast-analysis/data
+shellcast-analysis/logs
+shellcast-analysis/wgrib2
+shellcast-analysis/ncep-lib-utils

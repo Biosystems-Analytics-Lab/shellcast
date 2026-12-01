@@ -1,8 +1,12 @@
 **/__pycache__
 .vscode/
 .idea/
+.cursor/
 .DS_Store
 .env
+.env.*
+!.env.example
+!.env.template
 .eslintrc
 .prettierrc
 package.json
@@ -26,8 +30,8 @@ raw/
 intermediate/
 outputs/
 inputs/
-# Data directories
-analysis/shellcast-analysis/data/
+# Data directories (any depth)
+data/
 analysis/shellcast-analysis/wgrib2/
 **/lease_db_data.py
 node_modules/
@@ -53,8 +57,23 @@ analysisenv/
 *credential*
 *token*
 *encrypt*
+*secret*
+!*generate_secret_key.py
+!*SECRET*
 notifications_old/
 webvenv/
+
+# Local secrets and key material (keep out of git and Docker builds)
+**/encryption.key
+**/gmail-api*.json
+**/*service-account*.json
+**/*service_account*.json
+**/application_default_credentials.json
+*.pem
+*.p12
+*.pfx
+*.key
+!*.template.key
 
 # App Engine configuration files with sensitive data
 **/app.yaml

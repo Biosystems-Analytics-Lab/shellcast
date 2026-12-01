@@ -6,18 +6,18 @@ Each state has its own Cloud SQL database, shapefile inputs, and Python module u
 
 ## GIS analysis — quick overview
 
-ShellCast answers: **“If this much rain falls, what is the chance of a temporary closure at each lease or growing unit?”** NOAA **PQPF** (Probabilistic Quantitative Precipitation Forecast) supplies that chance on a grid. GIS steps **join those grids to leases and CMUs** so the web map, database, and emails show risk where growers actually work.
+ShellCast answers: **“If this much rain falls, what is the chance of a temporary closure at each lease or growing unit?”**
+
+NOAA **PQPF** (Probabilistic Quantitative Precipitation Forecast) is a **grid** over the whole country: each cell is a probability. Growers care about **named places** (leases and CMUs) in the shapefiles. The GIS steps take the value from the grid cell that covers each place (or the average inside a polygon), so the database, web map, and emails show a risk number **for that lease or CMU**, not for a random map cell.
 
 ### Shared PQPF pipeline (all states)
 
-**Why each step**
-
 | Step | Why |
 |------|-----|
-| Download GRIB | Get today’s official PQPF from NOAA |
-| Crop (`wgrib2`) | Keep only the state bounding box — faster and smaller |
-| GRIB → GeoTIFF | Turn forecast grids into map layers Python/GIS can sample |
-| Overlay shapefiles | Attach probabilities to **leases** and/or **growing units (CMUs)** |
+| Download GRIB | Get today’s official PQPF from the NOAA WPC Probabilistic Precipitation Portal (PPP) over HTTPS |
+| Crop (GDAL) | Keep only the state bounding box — faster and smaller |
+| GRIB → GeoTIFF | Write each rain-threshold layer as a GeoTIFF so Python (`rasterio` / `rasterstats`) can read the probability at each lease or CMU. The GRIB is the NOAA download; the GeoTIFF is the working map layer for sampling |
+| Overlay shapefiles | Look up that probability at each lease and/or CMU geometry |
 | Categories 1–5 | Same labels everywhere (Very Low → Very High) for map, DB, and alerts |
 
 ```mermaid
@@ -46,41 +46,90 @@ flowchart LR
 
 **Spatial inputs (prepared offline):** lease points/polygons and (where used) CMU boundaries — see [04-DATA_PREP_README.md](04-DATA_PREP_README.md). Analysis does **not** read raw agency downloads directly.
 
+### Comparison
+
+| | North Carolina | South Carolina | Florida |
+|--|----------------|----------------|---------|
+| **Main** | `nc_main.py` | `sc_main.py` | `fl_main.py` |
+| **Module** | `nc_pqpf/nc_pqpf.py` | `sc_pqpf/sc_pqpf.py` | `fl_pqpf/fl_pqpf.py` |
+| **Database** | Per-state Cloud SQL DB (`[NC] DB_NAME`, …) | Same | Same |
+| **Forecast days in email** | Today + 2 days | Today + 2 days | Today only |
+| **CMU + lease** | Yes (points) | Lease polygons only | Yes (season-aware CMU) |
+| **Extra weather data** | PQPF only | PQPF only | PQPF + XMRG accumulation (`tp_xmrg.py`) |
+| **Spatial inputs** | Local `data/pqpf/nc/inputs/` | Local `data/pqpf/sc/inputs/` | Local `data/pqpf/fl/inputs/` |
+| **PQPF thresholds (inches)** | Distinct lease `rain_in` values | `[SC] THRESHOLD` (zonal) | Duration-based via rainfall rules |
+| **Web app** | shellcast-web-nc | shellcast-web-sc | shellcast-web-fl |
+
 ---
 
-### North Carolina — point sampling + CMU mean
+## North Carolina — overview and diagram
+
+**GIS in one line:** sample PQPF at lease/CMU **points** → CMU means → merge → DB.
 
 **Why:** NC has both **lease points** and **CMU polygons**. Sample PQPF at each lease for 24h / 48h / 72h and multiple rain thresholds; average by CMU for areas without leases.
+
+**Flow (`NCPQPF.main`):**
+
+1. Download today's PQPF GRIBs from the NOAA WPC PPP portal
+2. Crop/subset/process GRIB → GeoTIFF
+3. Sample probabilities at lease points; mean within CMU
+4. Map to categories 1–5 (Very Low → Very High)
+5. Write CSV → MySQL if `SAVE_TO_DB`
+6. User email notification — 3-day lease text in body
+
+**Key config (`[NC]`):** `CMU_SHP`, `LEASE_SHP`, column names, `LON_WE`, `LAT_SN`.
 
 ```mermaid
 flowchart TD
   IN1["Lease + CMU shapefiles"] --> PTS["Sample raster at\nlease & CMU points"]
-  PQPF["PQPF GeoTIFFs\n6 thresholds × 3 days"] --> PTS
+  PQPF["PQPF GeoTIFFs\nthresholds × 3 days"] --> PTS
   PTS --> MEAN["Mean by CMU"]
   MEAN --> MERGE["Merge lease + CMU rows"]
-  MERGE --> OUT["CSV → shellcast_nc\nprob_1d / 2d / 3d_perc"]
+  MERGE --> OUT["CSV → Cloud SQL\nprob_1d / 2d / 3d_perc"]
 ```
 
 ---
 
-### South Carolina — zonal stats on lease polygons
+## South Carolina — overview and diagram
+
+**GIS in one line:** **zonal mean** of PQPF inside each **lease polygon** → DB.
 
 **Why:** SC uses **lease polygons only** (SHA areas ≈ leases). **Zonal statistics** average each raster inside each polygon — no separate CMU layer.
+
+**Flow (`SCPQPF.main`):**
+
+1. PQPF download and TIFF pipeline (shared)
+2. **Zonal statistics** on lease polygons (`rasterstats`)
+3. Single threshold from `[SC] THRESHOLD`
+4. Save to DB; email with 3-day probabilities
+
+**Key config (`[SC]`):** `LEASE_SHP`, `THRESHOLD`, `LON_WE`, `LAT_SN`.
+
+**Note:** SHA boundaries are treated as lease areas (no separate CMU layer like NC).
 
 ```mermaid
 flowchart TD
   IN1["Lease polygon shapefile"] --> ZS["Zonal stats\n(mean inside polygon)"]
   PQPF["PQPF GeoTIFFs\n1 threshold × 3 days"] --> RES["Resample rasters"] --> ZS
-  ZS --> OUT["CSV → shellcast_sc\nprob_1d / 2d / 3d_perc"]
+  ZS --> OUT["CSV → Cloud SQL\nprob_1d / 2d / 3d_perc"]
 ```
 
 ---
 
-### Florida — observed rain (XMRG) + PQPF + seasons
+## Florida — overview and diagrams
+
+**GIS in one line:** Hourly **XMRG** → multi-day accumulation rasters → subtract from FDACS **`rain_in`** rules → sample matching **PQPF** → CMU mean + **season** → DB (today only in email).
 
 **Why Florida is different:** FDACS closure rules use **how much rain has already fallen** over a **multi-day window**, not a single fixed inch threshold like NC/SC. ShellCast must (1) build **observed** multi-day totals from NOAA **XMRG**, (2) compare each lease’s rule to that total, (3) read the matching **PQPF** probability for **today’s** forecast, then (4) apply **harvest season** dates on CMUs.
 
-#### The 7-day window (observed + today)
+**Two-part daily run (`fl_main.py`):**
+
+1. **`TPXMRG`** — download ~6 days of hourly XMRG; `xmrg_proc.sh` (cnvgrib, CDO, GDAL, wgrib2) → `tp_24h.tif` … `tp_120h.tif`
+2. **`FLPQPF.main`** — PQPF download/crop/GeoTIFF; Process A/B on leases; CMU + season CSVs → DB
+
+**Key config (`[FL]`):** `LEASE_SHP`, lease `days` / `rain_in` columns, `LON_WE` / `LAT_SN`, season fields.
+
+### The 7-day window (observed + today)
 
 | Concept | Detail |
 |---------|--------|
@@ -90,36 +139,11 @@ flowchart TD
 | **Download** | `tp_xmrg.py` → FTP `tgftp.nws.noaa.gov` … `data/rfc/serfc/misc/` → `data/tp/raw/` (~**144 hourly files** = 6 × 24 h when complete) |
 | **Lease attributes** | Each point has **`days`** (1–7) and **`rain_in`** (FDACS rainfall threshold for that duration). Day **1** uses PQPF only (`tp_accum = 0`). Days **2–6** map to `tp_24h` … `tp_120h` (24 h steps). |
 
-#### XMRG processing (`xmrg_proc.sh`) — tools and why
+### XMRG processing (`xmrg_proc.sh`)
 
-Hourly GRIB1 must become **24-hour cumulative rain maps** in inches at lease locations. The shell script chains standard geospatial CLI tools:
+Hourly GRIB1 → cumulative GeoTIFFs (`tp_24h.tif` … `tp_120h.tif`) via cnvgrib, CDO (`mergetime` / `timcumsum`), GDAL, and wgrib2. Tool-by-tool detail: [09-ANALYSIS.md](09-ANALYSIS.md) §4.2. Tools are in the Docker image ([01-GETTING_STARTED.md](01-GETTING_STARTED.md)).
 
-```mermaid
-flowchart LR
-  RAW["Hourly XMRG GRIB1\ndata/tp/raw/"] --> CNV["cnvgrib\nGRIB1 → GRIB2"]
-  CNV --> CDO1["CDO mergetime\none time series"]
-  CDO1 --> GDAL1["gdalwarp\n→ WGS84"]
-  GDAL1 --> WGR["wgrib2 -small_grib\ncrop to FL"]
-  WGR --> CDO2["CDO copy → NetCDF\nmm → inches\ntimcumsum"]
-  CDO2 --> CDO3["CDO seltimestep\n24, 48, … 120 h"]
-  CDO3 --> GDAL2["gdalwarp\n→ GeoTIFF"]
-  GDAL2 --> OUT["tp_24h.tif … tp_120h.tif\ndata/tp/fl/outputs/"]
-```
-
-| Tool | Role in this pipeline |
-|------|------------------------|
-| **`cnvgrib`** (NCEPLIBS-grib_util) | XMRG arrives as **GRIB1**; CDO/GDAL steps expect **GRIB2**. Converts each hourly file. |
-| **CDO `mergetime`** | Stack ~144 hourly files into one multi-time grid. |
-| **GDAL `gdalwarp`** | Reproject from polar stereographic to **WGS84** (same CRS as lease shapefiles). |
-| **wgrib2 `-small_grib`** | Crop CONUS grid to Florida bounds (same idea as PQPF crop in `pqpf_procs.py`). |
-| **CDO `expr` / `setattribute`** | Convert 1-h totals **mm → inches**; set units metadata. |
-| **CDO `timcumsum`** | XMRG is **rain per hour only**. This **adds hours in order**: at hour 1 → that hour’s rain; at hour 2 → hour 1 + hour 2; at hour 24 → **total over the first 24 hours**; and so on. Each timestep becomes “rain so far since the start of the series,” not rain in a single hour. |
-| **CDO `seltimestep,N`** | Pick the grid at hour **N** from that running total (N = 24, 48, 72, 96, 120) → one map per **multi-day total** (e.g. 48 h = sum of 48 consecutive hourly files). |
-| **GDAL → GeoTIFF** | Write `tp_24h.tif` … `tp_120h.tif` for Python/rasterio to sample at lease points. |
-
-Install notes: [01-GETTING_STARTED.md](01-GETTING_STARTED.md) §6 (`setup-florida-dev.sh` — wgrib2, cnvgrib, CDO, GDAL). GIS detail: [09-ANALYSIS.md](09-ANALYSIS.md) §4.
-
-#### From XMRG GeoTIFFs to closure risk (Python)
+### From XMRG GeoTIFFs to closure risk (Python)
 
 ```mermaid
 flowchart TD
@@ -128,8 +152,8 @@ flowchart TD
   end
 
   subgraph pqpf ["Step 2 — PQPF (shared pqpf_procs)"]
-    PDL["Download PQPF GRIB2"] --> PCROP["wgrib2 crop FL"]
-    PCROP --> PTIF["GRIB → GeoTIFF\n(f030 / 30-h forecast)"]
+    PDL["Download PQPF GRIB2"] --> PCROP["GDAL crop FL"]
+    PCROP --> PTIF["GRIB → GeoTIFF\n(day 1 = 24 h ending 12Z)"]
   end
 
   subgraph flgis ["Step 3 — fl_pqpf.py"]
@@ -142,7 +166,7 @@ flowchart TD
   PROC --> A
   IN1["Lease shapefile\n(days, rain_in, season)"] --> A
   PTIF --> B
-  A --> B --> CAT --> SEA --> OUT["CSV → shellcast_fl\n+ email today only"]
+  A --> B --> CAT --> SEA --> OUT["CSV → Cloud SQL\n+ email today only"]
 ```
 
 | Step | What | Why |
@@ -151,7 +175,7 @@ flowchart TD
 | **Process B** | Sample that PQPF GeoTIFF at the lease point. If `rain_in − accum` is already negative, probability = **1** (closure essentially certain). | Turns the correct forecast band into a numeric closure probability. |
 | **CMU + season** | Mean lease probs by CMU; drop or neutralize CMUs **outside harvest season** (`get_season_now`). | Map and DB match FDACS seasonal harvest areas. |
 
-#### XMRG vs PQPF — two different data sources
+### XMRG vs PQPF — two different data sources
 
 Florida uses **two weather products on the same run day**. They answer different questions:
 
@@ -167,81 +191,42 @@ Florida uses **two weather products on the same run day**. They answer different
 
 **Example (simplified):** A lease has a 2-day rule: `rain_in = 3.0 in`, `days = 3`. XMRG `tp_48h` might show **2.1 in already observed**. Process A computes `3.0 − 2.1 = 0.9 in` still “allowed” → maps to a **PQPF layer** near 1 inch. Process B reads that layer’s **probability** at the lease (e.g. 0.65 → Moderate).
 
-#### PQPF side (same morning, after XMRG)
+### PQPF side (same morning, after XMRG)
 
-`FLPQPF` uses the same NOAA PQPF download as NC/SC, but Florida **only processes one forecast file**:
+`FLPQPF` uses the same PPP download and cropping code as NC/SC, but Florida asks for **day 1 only**:
 
-| State | PQPF files downloaded | Files cropped & turned into GeoTIFFs |
-|-------|----------------------|--------------------------------------|
-| NC / SC | `f030`, `f054`, `f078` (≈ today, +1 day, +2 days) | All three → 3-day emails |
-| **FL** | Same three may download | **`f030` only** → **today’s** forecast |
+| State | ShellCast days downloaded | GeoTIFFs |
+|-------|---------------------------|----------|
+| NC / SC | Day 1, 2, 3 (today, +1 day, +2 days) | All three → 3-day emails |
+| **FL** | **Day 1 only** (`download_pqpf(days=(1,))`) | **Today’s** forecast |
 
-**What is `f030`?** After NOAA’s **06Z run (~1 AM Eastern)**, the first full forecast “rain day” ends **30 hours** later at **12Z (~7 AM Eastern in winter)** — that file is **`f030`**. ShellCast treats it as **today’s** 24-hour PQPF window (many inch thresholds as GeoTIFFs). Process B picks **one** raster based on Process A. Full Z-time walkthrough (why **06Z**, then why **30**): [09-ANALYSIS.md §3.1](09-ANALYSIS.md#z-time-why-06z-then-why-f030).
+**What is day 1?** The 24-hour window ending **12Z (7 AM EST)** on the date of the PPP cycle plus one day. The PPP cycle is picked from the time of the run, and the PPP file name carries the window end as its forecast hour (`f036` for a 00Z cycle, and so on). Many inch bands are available per window, and Process B picks **one** raster based on Process A. Full walkthrough: [09-ANALYSIS.md §3.1](09-ANALYSIS.md#31-pqpf-data).
+
+### Rain threshold → PPP band
+
+PPP publishes only these exceedance bands (inches): 0.01, 0.10, 0.25, 0.50, 1, 2, 3, 4, 6, 8, 12. A lease rain threshold is matched to a band like this (`ppp_band()` in `constants.py`):
+
+| Rain threshold | Band read |
+|----------------|-----------|
+| Equal to a PPP band (0.5, 1, 2, 3, 4, 6, 8, 12) | The same band |
+| 0.2 | 0.25 |
+| 1.5 | 1 |
+| 2.5 | 2 |
+| 5 | 4 |
+| 16 | 12 |
+| Anything else (for example 2.1) | **No band: no GeoTIFF is made and the lease gets no forecast.** Add the value to `PPP_THRESHOLD_BAND_MAP` |
+
+All mappings but 0.2 use the next lower band, so the probability is the same or higher (conservative). 0.2 → 0.25 is higher than the threshold, so the probability can be lower.
+
+**NC:** thresholds are the distinct `rain_in` values in the lease shapefile. **SC:** the single `[SC] THRESHOLD`. **FL:** `rain_in − observed rain` is rounded **up** to 0.2, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 or 16 (`fl_qppf_threshold_generator`) and then mapped as above; a negative remainder means probability 1.
 
 So: **XMRG = backward-looking totals; PQPF = forward-looking probabilities.** They meet in Process A → Process B.
 
 **Season filter:** CMUs outside their open season get a placeholder value (no active harvest risk).
 
-**Code / data paths:** `fl_main.py` → `TPXMRG` then `FLPQPF` · inventory JSON `data/tp/tpxmrg_inventory.json` · deep tool compile notes in [09-ANALYSIS.md](09-ANALYSIS.md).
+**Further reading:** [09-ANALYSIS.md](09-ANALYSIS.md) §3.2, §4 · spatial inputs — [04-DATA_PREP_README.md](04-DATA_PREP_README.md) · Docker setup — [01-GETTING_STARTED.md](01-GETTING_STARTED.md)
 
 ---
-
-## Comparison
-
-| | North Carolina | South Carolina | Florida |
-|--|----------------|----------------|---------|
-| **Main** | `nc_main.py` | `sc_main.py` | `fl_main.py` |
-| **Module** | `nc_pqpf/nc_pqpf.py` | `sc_pqpf/sc_pqpf.py` | `fl_pqpf/fl_pqpf.py` |
-| **Database** | `shellcast_nc` | `shellcast_sc` | `shellcast_fl` |
-| **Forecast days in email** | Today + 2 days | Today + 2 days | Today only |
-| **CMU + lease** | Yes (points) | Lease polygons only | Yes (season-aware CMU) |
-| **Extra weather data** | PQPF only | PQPF only | PQPF + XMRG accumulation (`tp_xmrg.py`) |
-| **Spatial inputs** | Local `data/pqpf/nc/inputs/` | Local `data/pqpf/sc/inputs/` | Local `data/pqpf/fl/inputs/` (GCS bucket optional; see [02-CONFIGURATION.md](02-CONFIGURATION.md)) |
-| **PQPF thresholds (inches)** | 1.0, 1.5, 2.0, 2.5, 3.0, 4.0 | 4.0 (zonal) | Duration-based via rainfall rules |
-| **Web app** | shellcast-web-nc | shellcast-web-sc | shellcast-web-fl |
-
-## North Carolina
-
-**GIS in one line:** sample PQPF at lease/CMU **points** → CMU means → merge → DB.
-
-**Flow (`NCPQPF.main`):**
-
-1. Download today's PQPF GRIBs from NOAA FTP
-2. Crop/subset/process GRIB → GeoTIFF
-3. Sample probabilities at lease points; mean within CMU
-4. Map to categories 1–5 (Very Low → Very High)
-5. Write CSV → MySQL if `SAVE_TO_DB`
-6. `EmailNotification` — 3-day lease text in body
-
-**Key config (`[NC]`):** `CMU_SHP`, `LEASE_SHP`, column names, `LON_WE`, `LAT_SN`.
-
-## South Carolina
-
-**GIS in one line:** **zonal mean** of PQPF inside each **lease polygon** → DB.
-
-**Flow (`SCPQPF.main`):**
-
-1. PQPF download and TIFF pipeline (shared)
-2. **Zonal statistics** on lease polygons (`rasterstats`)
-3. Single threshold from `[SC] THRESHOLD`
-4. Save to DB; email with 3-day probabilities
-
-**Note:** SHA boundaries are treated as lease areas (no separate CMU layer like NC).
-
-## Florida
-
-**GIS in one line:** Hourly **XMRG** → multi-day accumulation rasters → subtract from FDACS **`rain_in`** rules → sample matching **PQPF** → CMU mean + **season** → DB (today only in email).
-
-**Two-part daily run (`fl_main.py`):**
-
-1. **`TPXMRG`** — download ~6 days of hourly XMRG; `xmrg_proc.sh` (cnvgrib, CDO, GDAL, wgrib2) → `tp_24h.tif` … `tp_120h.tif`
-2. **`FLPQPF.main`** — PQPF download/crop/GeoTIFF; Process A/B on leases; CMU + season CSVs → DB
-
-See **Florida — observed rain (XMRG) + PQPF + seasons** above for flowcharts and tool table.
-
-**Further reading:** XMRG and GIS — [09-ANALYSIS.md](09-ANALYSIS.md) §3.2, §4 · spatial inputs (local files; GCS download optional) — [04-DATA_PREP_README.md](04-DATA_PREP_README.md) · tool install — [01-GETTING_STARTED.md](01-GETTING_STARTED.md) §5–6
-
-**Key config (`[FL]`):** `LEASE_SHP`, lease `days` / `rain_in` columns, `LON_WE` / `LAT_SN`, season fields.
 
 ## Probability categories
 
@@ -260,10 +245,11 @@ User `prob_pref` in the database is a minimum category (1–5). Analysis include
 ## Code entry points
 
 ```text
-analysis_run.sh
+docker/run-analysis-job.sh
   → nc_main.py  → DirectoryConfig("NC") → NCPQPF → EmailNotification
   → sc_main.py  → DirectoryConfig("SC") → SCPQPF → EmailNotification
-  → fl_main.py  → TPXMRG → FLPQPF → EmailNotification (+ DevEmailNotificationFL)
+  → fl_main.py  → TPXMRG → FLPQPF → EmailNotification
+  → check_saved.py
 ```
 
 ## Related

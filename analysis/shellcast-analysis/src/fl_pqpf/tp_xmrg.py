@@ -1,8 +1,11 @@
 """
+Download the hourly XMRG total precipitation (TP) files and process them with
+xmrg_proc.sh.
 
-Notes: Florida's maximum accumulation of total precipitation is 7 days. The ShellCast forecasts the total precipitation
-for today. The forecast today and 6 days of past data make up a total of 7 days. Due to PQPF data availability,
-ShellCast defines a day as the period between 7 am and 24 hours prior.
+Notes: Florida's maximum accumulation of total precipitation is 7 days. The ShellCast
+forecasts the total precipitation for today. The forecast today and 6 days of past data
+make up a total of 7 days. Due to PQPF data availability, ShellCast defines a day as the
+period between 7 am and 24 hours prior.
 """
 
 import gzip
@@ -25,41 +28,31 @@ logger = logging.getLogger(__name__)
 
 
 def divide_chunks(lst, n):
-    # looping till length l
+    """Yield successive n-sized chunks of a list."""
     for i in range(0, len(lst), n):
         yield lst[i : i + n]
 
 
-def reverse(lst):
-    new_lst = lst[::-1]
-    return new_lst
-
-
-def add_gz_to_filename(download_file_lst):
-    result = []
-    if len(download_file_lst) > 0:
-        for f in download_file_lst:
-            result.append(f"{f}.gz")
-        return result
-
-
 class MissingTPGRBsError(Exception):
-    """Raw XMRG Total Precipitation file directory must contain 120 (5 days), 144 (6 days), or 163 (7days) files."""
-
-    pass
+    """
+    Raw XMRG Total Precipitation file directory must contain 120 (5 days), 144 (6 days),
+    or 163 (7days) files.
+    """
 
 
 class TPXMRG:
     def __init__(self, state, hour_from):
         """
-        Download the XMRG GRIB files for the past 120 hours (5 days) from NOAA's FTP site. Upon downloading 120 XMRG
-        GRIB files, run the [xmrg_proc.sh] command to process them.
+        Download the XMRG GRIB files for the past 120 hours (5 days) from NOAA's FTP
+        site. Upon downloading 120 XMRG GRIB files, run the [xmrg_proc.sh] command to
+        process them.
 
         Args:
             state (str): Abbreviated state name in upper case.
-            hour_from (int): Hours in 24 hours format. 7:00 AM should be the setting for ShelCast. In this case, input
-            is 7. Due to limited availability of data in the afternoon for 7 AM data, you might need to adjust your
-            development environment time.
+            hour_from (int): Hours in 24 hours format. 7:00 AM should be the setting
+                for ShelCast. In this case, input is 7. Due to limited availability of
+                data in the afternoon for 7 AM data, you might need to adjust your
+                development environment time.
         """
         self.state = state.upper()
         self.tp_proc_sh = os.path.join(os.path.dirname(__file__), "xmrg_proc.sh")
@@ -70,9 +63,8 @@ class TPXMRG:
 
     def list_required_tp_data(self) -> List[str]:
         """
-        List required total precipitation files.
-        Args:
-            days (int): Days past from today
+        List required total precipitation files: one per hour for the past
+        max_threshold_days days, counted back from hour_from today.
         Returns:
             file_names: A list of hourly total precipitation date and time.
         """
@@ -106,6 +98,7 @@ class TPXMRG:
         return exist_files
 
     def ungz(self, gz_fpath):
+        """Decompress a .gz file next to itself and delete the .gz file."""
         unzipped = str(gz_fpath).split(".gz")[0]
         with gzip.open(gz_fpath, "rb") as rf:
             with open(unzipped, "wb") as wf:
@@ -116,8 +109,10 @@ class TPXMRG:
         """
         Catalog total precipitation data.
         Args:
-            required_files (list[str]): Required total precipitation file names (e.g. "xmrg0114202413z.grb")
-            existing_files (list[str]): Total precipitation data already in tp/raw folder.
+            required_files (list[str]): Required total precipitation file names (e.g.
+                "xmrg0114202413z.grb")
+            existing_files (list[str]): Total precipitation data already in tp/raw
+                folder.
 
         Returns (list[dict]):
          {'
@@ -125,13 +120,13 @@ class TPXMRG:
             values: <list(dict)>: [
                 {'tpxmrg_name': <str: name of grb file>,
                 'path': <str: path for compressed gz file>,
-                'exists': <bool: True when file is in tp/raw folder, otherwise False>}, ...] (length of the list should
-                be 24),
-            'check': <bool: True for required data for "day" is in tp/raw folder, otherwise False.>,
+                'exists': <bool: True when file is in tp/raw folder, otherwise False>},
+                ...] (length of the list should be 24),
+            'check': <bool: True for required data for "day" is in tp/raw folder,
+                otherwise False.>,
         """
 
-        reversed_lst = reverse(required_files)
-        chunk_lst = divide_chunks(reversed_lst, 24)
+        chunk_lst = divide_chunks(required_files[::-1], 24)
         inventory = []
 
         for idx, vals in enumerate(chunk_lst):
@@ -150,10 +145,11 @@ class TPXMRG:
 
     def download_tp_data(self, data_inventory, ftp_url, ftp_cwd):
         """
-        Download total precipitation data that is not in tp/raw directory. Successful file download, updates
-        data_inventory['values']['exists'] to True.
+        Download total precipitation data that is not in tp/raw directory. Successful
+        file download, updates data_inventory['values']['exists'] to True.
         Args:
-            data_inventory (list[dict]): Data catalog created in :func:`.tp_data_inventory`.
+            data_inventory (list[dict]): Data catalog created in
+                :func:`.tp_data_inventory`.
             ftp_url (str): NOAA total precipitation FTP URL root
             ftp_cwd (str): NOAA total precipitation FTP subdirectory
 
@@ -187,12 +183,14 @@ class TPXMRG:
                                     else:
                                         os.remove(ele["path"])
                                         logger.info(
-                                            f"{ele['tpxmrg_name']} file size 0 -> file deleted."
+                                            f"{ele['tpxmrg_name']} file size 0 -> "
+                                            "file deleted."
                                         )
 
                                 except error_perm:
                                     logger.error(
-                                        f"Download failed -> {item['day']}: {ele['tpxmrg_name']}"
+                                        f"Download failed -> {item['day']}: "
+                                        f"{ele['tpxmrg_name']}"
                                     )
                                     os.unlink(ele["path"])
                 ftp.quit()
@@ -209,14 +207,13 @@ class TPXMRG:
     @staticmethod
     def check_tp_data(data_inventory):
         """
-        Verify that the precipitation data for a given day exist in the tp/raw directory and record them in the JSON
-        file.
+        Verify that the precipitation data for a given day exist in the tp/raw
+        directory and record them in the JSON file.
 
         Args:
-            data_inventory list(dict):
+            data_inventory list(dict): Data inventory from :func:`.download_tp_data`.
 
-        Returns:
-
+        Returns (list[dict]): The inventory with "check" set for every day.
         """
         for item in data_inventory:
             for ele in item["values"]:
@@ -235,10 +232,8 @@ class TPXMRG:
         Deletes unnecessary total precipitation data from tp/raw directory.
 
         Args:
-            data_inventory (list[dict]): Data inventory data after :func: `.check_tp_data`
-
-        Returns:
-
+            data_inventory (list[dict]): Data inventory data after
+                :func:`.check_tp_data`
         """
         existing_files = self.list_existing_tp_data()
         required_files = []
@@ -256,12 +251,14 @@ class TPXMRG:
 
     def days_to_process_tp_data(self, data_inventory):
         """
+        Hours of total precipitation data to process.
 
         Args:
-            data_inventory (list[dict]):
+            data_inventory (list[dict]): Data inventory data after
+                :func:`.check_tp_data`
 
-        Returns:
-
+        Returns (int | None): All hours when every day is complete, one day less when
+            only the last day is incomplete, and 0 when an earlier day is incomplete.
         """
         xth_day = None
         for item in data_inventory:

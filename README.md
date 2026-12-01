@@ -54,7 +54,7 @@ GitHub (source code)
 
 ```mermaid
 flowchart TB
-  subgraph external ["1. External data - NOAA FTP"]
+  subgraph external ["1. External data - NOAA"]
     PQPF["PQPF GRIB<br/>NC, SC, FL"]
     XMRG["XMRG rainfall<br/>FL only - daily totals"]
   end
