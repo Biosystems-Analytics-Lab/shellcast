@@ -94,18 +94,46 @@ On success: `email_pref = false`, `email_opt_out_date` set, confirmation page `u
 
 After sends, `NotificationLogManager` appends rows to `notification_log` via SQLAlchemy. NC and FL schemas include this table; confirm SC production DB has the table if you rely on logs there.
 
-## Florida developer email
+## Developer alert emails
 
-Separate from user alerts: `[FL.Developer]` `SEND_EMAIL_TO_DEVELOPER` sends CSV attachments via `DevEmailNotificationFL` in `fl_main.py`.
+No routine developer email is sent. (The daily Florida email with CSV attachments was removed.) The developers in `[FL.Developer] EMAIL_RECEIVER` are emailed, for any state, only when data is not saved to the database. The specific cases (`utils.send_email`):
+
+| Situation | Where |
+|-----------|-------|
+| Florida lease shapefile missing | `PQPFProcs.get_input_files` |
+| PQPF band not available on the portal | `PQPFProcs.get_files_to_download` |
+| No usable PPP cycle online (nothing is analysed) | `PQPFProcs.get_files_to_download` |
+| A cycle used without some ShellCast day (missing data) | `PQPFProcs.get_files_to_download` |
+| PPP data not dated today (analysis ran, nothing saved) | `PQPFProcs.check_grb_files` |
+| GRIB files with different dates (analysis did not run) | `PQPFProcs.check_grb_files` |
+| Results could not be saved to, or were not saved to, the database | `utils.save_to_db` |
+
+The PPP data messages (cycle, missing day, wrong date) are sent once for NC, SC and FL together; the others are sent per state. A dry run (`SHELLCAST_DRY_RUN=1`) sends nothing.
+
+**Safety net for every other cause.** After NC, SC and FL, the scheduled job (`docker/run-analysis-job.sh`) runs `check_saved.py`. It counts today's rows in each state's `cmu_probabilities` table and emails the developers about every state with none, with that state's script exit code. This covers a crash, an early exit, no data, `SAVE_TO_DB = false` and a failed save, whatever the reason. A state can therefore trigger two emails (the specific one above, then this one). Runs started by hand with `python nc_main.py` are not checked.
+
+**Job never started.** The Windows host task `ShellCast Check Saved` (7:00 AM Eastern) runs the same check, so a day when the scheduled job did not run still emails the developers. `ShellCast Docker Start` (6:00 AM) first makes sure Docker and the scheduler are up ([05-DAILY_OPERATIONS.md](05-DAILY_OPERATIONS.md#host-tasks-windows-task-scheduler)). **Not covered:** the PC being off or Docker failing to start.
 
 ## Testing without cron
 
+Manual check that **grower emails send** from analysis (not an unsubscribe test):
+
 1. Set `ENABLE_NOTIFICATIONS = true` for one state
 2. Ensure today's probabilities exist in DB (`SAVE_TO_DB = true` on a prior run)
-3. Run single main: `python nc_main.py`
+3. Run one state from Docker, e.g. `docker compose run --rm analysis bash /opt/shellcast/docker/run-with-proxy.sh python nc_main.py`
 4. Check logs and `notification_log`
 
 Use test addresses in DB or a dev database when possible.
+
+### Unsubscribe coverage
+
+| What | Exists? |
+|------|---------|
+| Unit tests that the email **HTML includes** an unsubscribe `/u/...` link | Yes — `src/tests/test_email_notification.py` |
+| Automated test that opening `/u/<token>` opts the user out | **No** |
+| Manual unsubscribe check | Open the link from a real or dev email; confirm `email_pref = false`, `email_opt_out_date` set, and `unsubscribed.html` |
+
+Unsubscribe is handled by each web app’s `/u/<token>` route, not by the analysis cron job.
 
 ## Related
 

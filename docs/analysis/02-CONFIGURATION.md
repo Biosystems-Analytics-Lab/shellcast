@@ -2,23 +2,15 @@
 
 > **Doc 2 of 9** · [← 1. Getting started](01-GETTING_STARTED.md) · [Index](README.md) · [Next: 3. State guides →](03-STATE_GUIDES.md)
 
-ShellCast analysis uses **two local files** with different jobs:
+ShellCast analysis (Docker) needs one local settings file, **`analysis_settings.ini`**: databases, shapefile names, and notification flags.
 
-| File | Used by | Contains |
-|------|---------|----------|
-| **`analysis_settings.ini`** | Python (`nc_main.py`, `src/*`) | Databases, shapefile names, notification flags, optional GCP bucket name (FL) |
-| **`analysis_paths.sh`** | Shell (`analysis_run.sh` / cron) | Paths to Cloud SQL proxy, venv, and `*_main.py` scripts |
+Cloud SQL proxy path, instance name, and cron schedule live in `analysis/docker/` (`run-with-proxy.sh`, `crontab`), not in a host shell path file. `analysis_paths.sh` is unused by the Docker workflow.
 
-Python does not read `analysis_paths.sh`. The cron wrapper does not read `analysis_settings.ini`. That split avoids mixing INI settings with shell-only paths.
-
-Both runtime files are **gitignored**. Copy from the tracked templates:
+The runtime settings file is **gitignored**. Copy from the tracked template:
 
 ```bash
 cp analysis_settings.template.ini analysis_settings.ini
-cp analysis_paths.template.sh analysis_paths.sh
 ```
-
-Legacy names `config.ini` / `config.sh` are still gitignored if present on older machines; migrate to the names above.
 
 ## Files on each machine
 
@@ -26,23 +18,10 @@ Legacy names `config.ini` / `config.sh` are still gitignored if present on older
 |------|---------|---------|
 | `analysis_settings.template.ini` | Yes | Template for Python settings |
 | `analysis_settings.ini` | **No** | Runtime Python settings |
-| `analysis_paths.template.sh` | Yes | Template for shell paths |
-| `analysis_paths.sh` | **No** | Runtime paths for cron |
 | `gmail-api-desktop-credentials.json` | **No** | Gmail OAuth client |
 | `gmail-api-token.json` | **No** | Gmail OAuth token |
-| `encryption.key` | **No** | Fernet key |
 | `data/` | **No** | GRIB, inputs, outputs |
-
-## analysis_paths.sh
-
-Sourced by `analysis_run.sh` before starting the proxy and Python:
-
-| Variable | Typical value |
-|----------|----------------|
-| `CLOUD_SQL_PATH` | `../cloud-sql-proxy` (parent of `shellcast-analysis`) |
-| `CLOUD_SQL_INSTANCE_NAME` | `your-project:region:instance-name` (Cloud Console → SQL → **Connection name**) |
-| `VENV_ACTIVATE_PATH` | `../venv/bin/activate` |
-| `NC_MAIN_PY` / `SC_MAIN_PY` / `FL_MAIN_PY` | Absolute paths to `*_main.py` |
+| `analysis/cloud-sql-proxy` | **No** | Linux Cloud SQL proxy binary mounted into Docker |
 
 ## analysis_settings.ini sections
 
@@ -50,10 +29,10 @@ Sourced by `analysis_run.sh` before starting the proxy and Python:
 
 Per-state PQPF settings:
 
-- `DB_NAME` — MySQL database (`shellcast_nc`, `shellcast_sc`, `shellcast_fl`)
+- `DB_NAME` — MySQL database name for that state
 - `LEASE_SHP`, `CMU_SHP` (NC) — shapefile names under `data/pqpf/{state}/inputs/`
 - Column names for lease ID, CMU, rain thresholds
-- `LON_WE`, `LAT_SN` — wgrib2 subset bounds (e.g. `-79:-75`, `33:37`)
+- `LON_WE`, `LAT_SN` — longitude and latitude bounds used to crop the PQPF files (e.g. `-79:-75`, `33:37`)
 - `THRESHOLD` — SC rain threshold for zonal stats
 
 ### `[gcp.mysql]`
@@ -67,19 +46,9 @@ HOST = 127.0.0.1
 PORT = 3306
 ```
 
-### `[gcp.bucket]` (Florida — optional)
+### Spatial inputs (all states)
 
-```ini
-BUCKET_NAME = shellcast_data_bucket1
-```
-
-This section is used only when **Florida** calls `get_input_files()` in `pqpf_procs.py`, which can download lease/SHA-related files from Google Cloud Storage into `data/pqpf/fl/inputs/` before the PQPF run.
-
-**Original intent:** Florida spatial inputs were occasionally refreshed on a periodic schedule. An automated prep-and-upload path to Google Cloud Storage was meant to let the analysis machine pull fresh files without manual copy steps.
-
-**What happened in practice:** Source URLs and attribute/field names from the upstream data can change without notice, so the automated prep-and-upload path did not stay reliable. Treat the bucket workflow as a **historical example**, not a requirement for running ShellCast.
-
-**Recommended approach:** Keep Florida spatial inputs **locally** under `data/pqpf/fl/inputs/`, the same way North Carolina and South Carolina use `data/pqpf/nc/inputs/` and `data/pqpf/sc/inputs/`. Update shapefiles manually (or with your own process) when organizations publish new boundaries. If you do not use bucket download, ensure `get_input_files()` is not called (or is commented out) in your `fl_pqpf` flow so the run does not depend on GCS credentials or bucket contents.
+Spatial inputs are **local files** under `data/pqpf/{nc,sc,fl}/inputs/`. Nothing is downloaded from Google Cloud Storage. Before the Florida PQPF run, `get_input_files()` in `pqpf_procs.py` only checks that the lease shapefile named in `[FL] LEASE_SHP` (`.shp`, `.shx`, `.dbf`) is there; if not, it emails the developers and stops the run. Update the shapefiles manually when organizations publish new boundaries.
 
 See [04-DATA_PREP_README.md](04-DATA_PREP_README.md) for spatial prep overview; file names and layout are in local [INPUT_DATA_INTERNAL.md](INPUT_DATA_INTERNAL.md) (gitignored).
 
@@ -92,7 +61,7 @@ Shared email settings:
 | `GMAIL_API_CREDENTIAL_FILE` | OAuth client JSON filename (in `shellcast-analysis/`) |
 | `GMAIL_API_TOKEN_FILE` | Saved token after first Gmail auth |
 | `DB_STORED_PROCEDURE` | Usually `SelectUserLeaseProbsToday` (see [DATABASE_STORED_PROCEDURES.md](../DATABASE_STORED_PROCEDURES.md)) |
-| `EMAIL_SENDER` | From address (e.g. `shellcastapp@ncsu.edu`) |
+| `EMAIL_SENDER` | From address for Gmail API sends |
 | `EMAIL_SECRET_KEY` | Fallback signing key for unsubscribe tokens |
 
 ### `[NC.Notification]`, `[SC.Notification]`, `[FL.Notification]`
@@ -108,8 +77,7 @@ Read by `NotificationConfig` in `src/management.py`.
 
 | Key | Purpose |
 |-----|---------|
-| `EMAIL_RECEIVER` | Comma-separated dev addresses |
-| `SEND_EMAIL_TO_DEVELOPER` | Send FL diagnostic email with CSV attachments |
+| `EMAIL_RECEIVER` | Comma-separated dev addresses. They get the alert emails of all three states despite the section name (see [06-NOTIFICATIONS_ANALYSIS.md](06-NOTIFICATIONS_ANALYSIS.md#developer-alert-emails)) |
 
 ### `[NC.SaveToDB]`, `[SC.SaveToDB]`, `[FL.SaveToDB]`
 
@@ -121,20 +89,24 @@ Read by `NotificationConfig` in `src/management.py`.
 
 ## Environment variables
 
+**PPP** = NOAA Weather Prediction Center **Probabilistic Precipitation Portal**, the HTTPS source of the PQPF GRIB2 files.
+
 | Variable | Used for |
 |----------|----------|
 | `EMAIL_SECRET_KEY` | Overrides config file secret for token signing (optional) |
-| `SHELLCAST_TOKEN_KEY` | Referenced in config as encryption env name for some crypto paths |
+| `SHELLCAST_DRY_RUN` | `1`/`true`/`yes`/`on`: run the whole analysis but do not save to the database or send any email |
+| `PPP_TEST_MODE` | Same switches as above, and use the newest PPP cycle and its earliest 24-hour windows (any time of day; results are not meaningful) |
+| `PPP_CYCLE` | `YYYYMMDDHH`: use this PPP forecast cycle instead of the current one (reruns) |
 
-## Web base URLs (code, not INI)
+### `[Web]`
 
-Unsubscribe links use state URLs from `NotificationConfig.web_base_url`:
+Base URLs for unsubscribe links (`NotificationConfig.web_base_url`):
 
-| State | URL |
-|-------|-----|
-| NC | `https://ncsu-shellcast.appspot.com` |
-| SC | `https://shellcast-sc-dot-ncsu-shellcast.appspot.com` |
-| FL | `https://shellcast-fl-dot-ncsu-shellcast.appspot.com` |
+| Key | Purpose |
+|-----|---------|
+| `WEB_URL_NC` | NC app base URL (no trailing slash) |
+| `WEB_URL_SC` | SC app base URL |
+| `WEB_URL_FL` | FL app base URL |
 
 ## Related
 

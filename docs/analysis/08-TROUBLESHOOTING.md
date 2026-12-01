@@ -16,42 +16,21 @@ Common issues when running `shellcast-analysis` on a workstation or the producti
 
 | Symptom | Things to check |
 |---------|------------------|
-| GRB download failed | NOAA FTP reachable; today's files not yet published (run after ~6:40 ET after 06Z cycle) |
-| wgrib2 not found | Install to **`/usr/local/bin/wgrib2`** (`./setup-florida-dev.sh`); build tree `wgrib2/build/src/wgrib2` is not enough — see [01-GETTING_STARTED.md](01-GETTING_STARTED.md) §5.3–5.4 |
-| wgrib2 fails under cron only | macOS Full Disk Access for Terminal; `pqpf_procs.py` uses `/usr/local/bin/wgrib2` on Darwin — [09-ANALYSIS.md](09-ANALYSIS.md) §5 |
-| Empty or missing TIFFs | Earlier GRIB step failed — check `error.log` |
+| “No usable PPP forecast cycle found” | The WPC portal (`ftp-wpc.ncep.noaa.gov/prob_precip_portal/co`) is reachable? Newest cycles published yet? See `shellcast-analysis/logs/ppp_f_hours.txt` (what is online per cycle) and `shellcast-analysis/logs/ppp_used.txt` (cycle used or skipped, and why). The developers are emailed |
+| A day is missing from the forecast | The chosen cycle had no complete window for that day; the run goes on with the days it has and emails the developers. Check `shellcast-analysis/logs/ppp_used.txt` |
+| “All GRB files need to have the same date” | Files from two cycles are in `data/pqpf/raw/`. Delete the folder's files and rerun |
+| Data dated before today | The newest cycle on the portal is not from today (UTC); the analysis runs but nothing is saved |
+| Test run at any hour | `PPP_TEST_MODE=1` (never saves or emails); `SHELLCAST_DRY_RUN=1` runs the real cycle without saving — see [02-CONFIGURATION.md](02-CONFIGURATION.md) |
+| Empty or missing TIFFs | Earlier crop or convert step failed — check `error.log`. A rain threshold with no PPP band (see [03-STATE_GUIDES.md](03-STATE_GUIDES.md)) gets no TIFF and its leases get no forecast |
+| wgrib2 not found (Florida only) | Used by `xmrg_proc.sh` inside the Docker image. Rebuild/run with that image — see [01-GETTING_STARTED.md](01-GETTING_STARTED.md) |
 
 ## Florida-specific
 
 | Symptom | Things to check |
 |---------|------------------|
 | No TP outputs | XMRG step in `fl_main.py` / `tp_xmrg.py`; `data/tp/` inventory |
-| Download failed / “19 files” | See [GCS bucket download (19 files)](#gcs-bucket-download-19-files) below |
+| “Input files missing in …” | The lease shapefile named in `[FL] LEASE_SHP` (`.shp`, `.shx`, `.dbf`) is not in `data/pqpf/fl/inputs/`. Inputs are local files only; copy them there (see [02-CONFIGURATION.md](02-CONFIGURATION.md)) |
 | cnvgrib / CDO errors | [01-GETTING_STARTED.md](01-GETTING_STARTED.md) §6 install; [09-ANALYSIS.md](09-ANALYSIS.md) §4 GIS role |
-
-### GCS bucket download (19 files)
-
-When `FLPQPF.main()` calls `get_input_files()` in `pqpf_procs.py`, it downloads **every object** in the configured GCS bucket into `data/pqpf/fl/inputs/` (flat filenames), then checks:
-
-```python
-if len(os.listdir(self.inputs_dir)) == 19:
-```
-
-**What “19 files” means:** That number is the **expected count of Florida spatial input artifacts** after a full **bucket upload** of prepared Florida inputs. It is not 19 days of weather data. A complete set at one time looked like:
-
-| Group | Typical files (basename in `inputs/`) |
-|-------|----------------------------------------|
-| CMU shapefile | `fl_cmus.shp` plus sidecars (`.dbf`, `.shx`, `.prj`, `.cpg`, `.sbn`, `.sbx`, …) |
-| Lease shapefile | `fl_leases.shp` plus the same kinds of sidecars |
-| Other outputs | e.g. `fl_cmus.geojson`, `fl_leases.csv`, `fl_leases_boundary.geojson` |
-
-The analysis run only **requires** the shapefiles/CSV named in `[FL]` in `analysis_settings.ini` (e.g. `LEASE_SHP = fl_leases.shp`, `LEASE_CSV = …`). The **19** check is a brittle “everything from the bucket arrived” guard from the automated-upload era.
-
-| If you see this | Things to check |
-|-----------------|------------------|
-| Count ≠ 19 after download | GCS credentials; bucket empty or out of date; extra/missing blobs (hidden files in `inputs/` also count toward the total) |
-| You use **local** inputs only | Place files under `data/pqpf/fl/inputs/` manually (like NC/SC) and **do not** call `get_input_files()` — see [02-CONFIGURATION.md](02-CONFIGURATION.md) `[gcp.bucket]` |
-| Upload set changed | Update the `== 19` check in `pqpf_procs.py` or stop using bucket download |
 
 ## Database / SAVE_TO_DB
 
@@ -76,14 +55,14 @@ The analysis run only **requires** the shapefiles/CSV named in `[FL]` in `analys
 | Symptom | Things to check |
 |---------|------------------|
 | Permission denied on `data/` | `chmod` on `shellcast-analysis/data` (see [09-ANALYSIS.md](09-ANALYSIS.md) §5.3) |
-| Script not executable | `chmod +x analysis_run.sh` |
+| Scheduler container not running | `docker compose up -d scheduler` from `analysis/` — [05-DAILY_OPERATIONS.md](05-DAILY_OPERATIONS.md) |
 | Cron silent failure | Redirect output: `>> ~/Desktop/cron.log 2>&1` |
 
 ## Python environment
 
 | Symptom | Things to check |
 |---------|------------------|
-| `No module named pygrib` | Activate correct venv; `pip install -r analysis/requirements.txt` |
+| `No module named pygrib` | Run inside the Docker image (`docker compose run --rm analysis …`); rebuild if the image is old |
 | GDAL/rasterio errors | GDAL system libraries; version pins in `requirements.txt` |
 
 ## After git pull on production

@@ -19,7 +19,7 @@ Source code lives on [GitHub](https://github.com/Biosystems-Analytics-Lab/shellc
 | Email content / filtering | `src/notifications.py` |
 | Notification config / URLs / secrets | `src/management.py`, `analysis_settings.ini` |
 | DB connection strings | `src/utils.py` (`get_connection_string`) |
-| Cron order / states run | `analysis_run.sh` |
+| Cron order / states run | `analysis/docker/run-analysis-job.sh` (and `docker/crontab`) |
 | Shapefile names / bounds | `analysis_settings.ini` `[NC]` / `[SC]` / `[FL]` |
 
 ## Local development tips
@@ -39,7 +39,7 @@ Production often lives outside the repo path (e.g. a copy under `Downloads/analy
 cp -a /path/to/shellcast-analysis /path/to/shellcast-analysis.backup-$(date +%Y%m%d)
 ```
 
-Especially: `analysis_settings.ini`, `analysis_paths.sh`, `gmail-api-token.json`, `encryption.key`.
+Especially: `analysis_settings.ini`, `gmail-api-token.json`.
 
 ### 2. Pull code only
 
@@ -59,9 +59,9 @@ Or copy specific files from your dev clone:
 | File | Why |
 |------|-----|
 | `analysis_settings.ini` | Production `SAVE_TO_DB`, DB passwords, keys |
-| `analysis_paths.sh` | Machine paths |
-| `gmail-api-*.json`, `encryption.key` | Auth |
+| `gmail-api-*.json` | Auth |
 | `data/` | GRIB cache and shapefiles |
+| `analysis/cloud-sql-proxy` | Linux proxy binary mounted into Docker |
 
 `git pull` does not change gitignored files. Avoid `rsync` of the whole repo tree onto production.
 
@@ -71,13 +71,17 @@ If `notifications.py` or unsubscribe behavior changed, deploy the relevant **she
 
 ### 5. Smoke test
 
+From `analysis/`:
+
 ```bash
-source analysis_paths.sh && source "$VENV_ACTIVATE_PATH"
-# proxy running in another terminal
-python nc_main.py   # or sc / fl
+docker compose run --rm -e SHELLCAST_DRY_RUN=1 analysis \
+  bash /opt/shellcast/docker/run-analysis-job.sh
+# or one state (saves if SAVE_TO_DB is true):
+docker compose run --rm analysis \
+  bash /opt/shellcast/docker/run-with-proxy.sh python nc_main.py
 ```
 
-Check logs and DB before the next cron.
+Check logs and DB before the next scheduled run.
 
 ## Changing notification rules
 
