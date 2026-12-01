@@ -6,15 +6,11 @@ ShellCast analysis depends on **processed spatial inputs**, not raw upstream dat
 
 **All three states need periodic input updates** when upstream data changes. Today that work is **manual** (or ad hoc scripts on an operator machine). Fully automating fetch → process → deploy would be ideal but is not part of this repository.
 
-**Florida** previously experimented with an automated ArcPy pipeline and optional Google Cloud Storage upload so the analysis server could pull fresh files. Upstream endpoint and schema changes made that path unreliable. **Local** `data/pqpf/fl/inputs/` (same idea as NC and SC) is the practical choice for daily runs — see [02-CONFIGURATION.md](02-CONFIGURATION.md) (`[gcp.bucket]`).
+**Florida** previously experimented with an automated ArcPy pipeline and a Google Cloud Storage upload. Upstream endpoint and schema changes made that path unreliable, and the bucket download has been removed from the code. The analysis reads **local** `data/pqpf/fl/inputs/` (same as NC and SC) — see [02-CONFIGURATION.md](02-CONFIGURATION.md).
 
 North Carolina and South Carolina input updates follow similar manual steps (replace shapefiles under `data/pqpf/nc/inputs/` and `data/pqpf/sc/inputs/` when revisions are available).
 
 File names, schemas, and the production inventory live in the **local** companion [INPUT_DATA_INTERNAL.md](INPUT_DATA_INTERNAL.md) (gitignored; not in the public repo).
-
-## Optional GCS bucket (Florida)
-
-Some deployments still support downloading prepared Florida inputs from a bucket before PQPF runs. Operators who use **local files only** should not call `get_input_files()` in the Florida analysis flow.
 
 ## ToDo
 
