@@ -1,6 +1,6 @@
 # 1. Getting started with ShellCast analysis
 
-> **Doc 1 of 9** · [Index](README.md) · [Next: 2. Configuration →](02-CONFIGURATION.md)
+> **Doc 1 of 8** · [Index](README.md) · [Next: 2. Configuration →](02-CONFIGURATION.md)
 
 Set up `shellcast-analysis` with **Docker**, then run it once. Daily production (scheduler and host tasks) is covered in [05-DAILY_OPERATIONS.md](05-DAILY_OPERATIONS.md).
 
@@ -235,6 +235,6 @@ Cron inside the container runs at **6:40 AM Eastern**. On Windows, host tasks st
 ## Next steps
 
 - [02-CONFIGURATION.md](02-CONFIGURATION.md) — every `analysis_settings.ini` section
-- [03-STATE_GUIDES.md](03-STATE_GUIDES.md) — NC vs SC vs FL
+- [03-STATE_ANALYSIS.md](03-STATE_ANALYSIS.md) — NC vs SC vs FL analysis
 - [05-DAILY_OPERATIONS.md](05-DAILY_OPERATIONS.md) — scheduler, host tasks, logs
 - [08-TROUBLESHOOTING.md](08-TROUBLESHOOTING.md) — common failures

@@ -1,6 +1,6 @@
 # 5. Daily operations (production analysis)
 
-> **Doc 5 of 9** · [← 4. Data prep](04-DATA_PREP_README.md) · [Index](README.md) · [Next: 6. Notifications →](06-NOTIFICATIONS_ANALYSIS.md)
+> **Doc 5 of 8** · [← 4. Data prep](04-DATA_PREP_README.md) · [Index](README.md) · [Next: 6. Notifications →](06-NOTIFICATIONS_ANALYSIS.md)
 
 How the **production** morning run works on the analysis host. First-time Docker setup, build, and dry-run commands: [01-GETTING_STARTED.md](01-GETTING_STARTED.md). Code deploy: [07-DEVELOPMENT.md](07-DEVELOPMENT.md).
 
@@ -39,7 +39,7 @@ PQPF “rain days” are fixed on **12Z → 12Z** windows (7 AM EST / 8 AM EDT),
 | **Around 6:40 AM Eastern (current)** | Matches when the portal usually has a cycle that covers days 1–3, in time for ~7 AM emails |
 | **Much later** | Forecast windows are still the same 12Z buckets; grower emails are just late. Day 3 may already be the short daytime window on some cycles (`PPP_DAY3_SHORT_END`) |
 
-Changing only the crontab without understanding those windows will not redefine “today” for PQPF. Details: [09-ANALYSIS.md §3.1](09-ANALYSIS.md#31-pqpf-data) and [03-STATE_GUIDES.md](03-STATE_GUIDES.md).
+Changing only the crontab without understanding those windows will not redefine “today” for PQPF. Details: [03-STATE_ANALYSIS.md](03-STATE_ANALYSIS.md#pqpf-all-states).
 
 ## Host tasks (why and current times)
 

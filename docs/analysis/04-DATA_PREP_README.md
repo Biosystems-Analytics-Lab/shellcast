@@ -1,6 +1,6 @@
 # 4. ShellCast data preparation
 
-> **Doc 4 of 9** · [← 3. State guides](03-STATE_GUIDES.md) · [Index](README.md) · [Next: 5. Daily operations →](05-DAILY_OPERATIONS.md)
+> **Doc 4 of 8** · [← 3. State analysis](03-STATE_ANALYSIS.md) · [Index](README.md) · [Next: 5. Daily operations →](05-DAILY_OPERATIONS.md)
 
 ShellCast analysis depends on **processed spatial inputs**, not raw upstream datasets. For each state, organizations publish growing areas, leases, and related boundaries on their own schedules. Those exports change over time — geometry, seasonality rules (notably in Florida), file names, and attribute field names can all shift. ShellCast cannot read those files directly; they must be prepared so the pipeline can load shapefiles under `data/pqpf/{nc,sc,fl}/inputs/`, identify **shellfish growing units (CMUs)** and **leases**, and write forecasts to the database.
 

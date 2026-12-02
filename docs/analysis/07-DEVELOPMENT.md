@@ -1,6 +1,6 @@
 # 7. Development and deployment
 
-> **Doc 7 of 9** · [← 6. Notifications](06-NOTIFICATIONS_ANALYSIS.md) · [Index](README.md) · [Next: 8. Troubleshooting →](08-TROUBLESHOOTING.md)
+> **Doc 7 of 8** · [← 6. Notifications](06-NOTIFICATIONS_ANALYSIS.md) · [Index](README.md) · [Next: 8. Troubleshooting →](08-TROUBLESHOOTING.md)
 
 How to change `shellcast-analysis` code safely and update the production analysis server.
 

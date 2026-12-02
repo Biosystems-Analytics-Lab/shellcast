@@ -57,5 +57,5 @@ Possible future directions (not commitments):
 ## Related
 
 - [03-NOTIFICATIONS.md](03-NOTIFICATIONS.md) — SMS architecture
-- [analysis/03-STATE_GUIDES.md](../analysis/03-STATE_GUIDES.md) — analysis-side state differences
+- [analysis/03-STATE_ANALYSIS.md](../analysis/03-STATE_ANALYSIS.md) — analysis-side state differences
 - [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) — code structure detail

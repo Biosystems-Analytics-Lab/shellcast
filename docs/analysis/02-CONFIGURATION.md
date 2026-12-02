@@ -1,6 +1,6 @@
 # 2. Analysis configuration
 
-> **Doc 2 of 9** · [← 1. Getting started](01-GETTING_STARTED.md) · [Index](README.md) · [Next: 3. State guides →](03-STATE_GUIDES.md)
+> **Doc 2 of 8** · [← 1. Getting started](01-GETTING_STARTED.md) · [Index](README.md) · [Next: 3. State analysis →](03-STATE_ANALYSIS.md)
 
 ShellCast analysis (Docker) needs one local settings file, **`analysis_settings.ini`**: databases, shapefile names, and notification flags.
 

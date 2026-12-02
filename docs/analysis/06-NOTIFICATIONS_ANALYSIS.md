@@ -1,6 +1,6 @@
 # 6. Email notifications (analysis server)
 
-> **Doc 6 of 9** · [← 5. Daily operations](05-DAILY_OPERATIONS.md) · [Index](README.md) · [Next: 7. Development →](07-DEVELOPMENT.md)
+> **Doc 6 of 8** · [← 5. Daily operations](05-DAILY_OPERATIONS.md) · [Index](README.md) · [Next: 7. Development →](07-DEVELOPMENT.md)
 
 User **forecast emails** are sent from **`shellcast-analysis`** after each state's PQPF run completes. **SMS** is handled by the web apps — see [03-NOTIFICATIONS.md](../web/03-NOTIFICATIONS.md).
 

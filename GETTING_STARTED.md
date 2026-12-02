@@ -167,8 +167,8 @@ Open the URL in the console (NC often uses port **3361** — check `PORT` in `.e
 
 ## Documentation (docs directory)
 
-- [docs/analysis/README.md](docs/analysis/README.md) – analysis docs (`01-` … `09-`, read in order)
-- [docs/analysis/09-ANALYSIS.md](docs/analysis/09-ANALYSIS.md) – PQPF/XMRG specs and compile notes (legacy detail)
+- [docs/analysis/README.md](docs/analysis/README.md) – analysis docs (`01-` … `08-`, read in order)
+- [docs/analysis/03-STATE_ANALYSIS.md](docs/analysis/03-STATE_ANALYSIS.md) – state GIS flows and PQPF/XMRG specs
 - [docs/web/README.md](docs/web/README.md) – web apps (`01-` … `07-`, read in order)
 - [docs/DATABASE.md](docs/DATABASE.md) – database access and management
 - [docs/CITATION.md](docs/CITATION.md) – how to cite and give attribution

@@ -1,6 +1,6 @@
 # 8. Troubleshooting analysis
 
-> **Doc 8 of 9** · [← 7. Development](07-DEVELOPMENT.md) · [Index](README.md) · [Next: 9. Background & GIS →](09-ANALYSIS.md)
+> **Doc 8 of 8** · [← 7. Development](07-DEVELOPMENT.md) · [Index](README.md)
 
 Common issues when running `shellcast-analysis` on a workstation or the production iMac.
 
@@ -21,7 +21,7 @@ Common issues when running `shellcast-analysis` on a workstation or the producti
 | “All GRB files need to have the same date” | Files from two cycles are in `data/pqpf/raw/`. Delete the folder's files and rerun |
 | Data dated before today | The newest cycle on the portal is not from today (UTC); the analysis runs but nothing is saved |
 | Test run at any hour | `PPP_TEST_MODE=1` (never saves or emails); `SHELLCAST_DRY_RUN=1` runs the real cycle without saving — see [02-CONFIGURATION.md](02-CONFIGURATION.md) |
-| Empty or missing TIFFs | Earlier crop or convert step failed — check `error.log`. A rain threshold with no PPP band (see [03-STATE_GUIDES.md](03-STATE_GUIDES.md)) gets no TIFF and its leases get no forecast |
+| Empty or missing TIFFs | Earlier crop or convert step failed — check `error.log`. A rain threshold with no PPP band (see [03-STATE_ANALYSIS.md](03-STATE_ANALYSIS.md#rain-threshold--ppp-band)) gets no TIFF and its leases get no forecast |
 | wgrib2 not found (Florida only) | Used by `xmrg_proc.sh` inside the Docker image. Rebuild/run with that image — see [01-GETTING_STARTED.md](01-GETTING_STARTED.md) |
 
 ## Florida-specific
@@ -30,7 +30,7 @@ Common issues when running `shellcast-analysis` on a workstation or the producti
 |---------|------------------|
 | No TP outputs | XMRG step in `fl_main.py` / `tp_xmrg.py`; `data/tp/` inventory |
 | “Input files missing in …” | The lease shapefile named in `[FL] LEASE_SHP` (`.shp`, `.shx`, `.dbf`) is not in `data/pqpf/fl/inputs/`. Inputs are local files only; copy them there (see [02-CONFIGURATION.md](02-CONFIGURATION.md)) |
-| cnvgrib / CDO errors | [01-GETTING_STARTED.md](01-GETTING_STARTED.md) §6 install; [09-ANALYSIS.md](09-ANALYSIS.md) §4 GIS role |
+| cnvgrib / CDO errors | [01-GETTING_STARTED.md](01-GETTING_STARTED.md) §6 install; [03-STATE_ANALYSIS.md](03-STATE_ANALYSIS.md#xmrg-processing-xmrg_procsh) |
 
 ## Database / SAVE_TO_DB
 
@@ -54,7 +54,7 @@ Common issues when running `shellcast-analysis` on a workstation or the producti
 
 | Symptom | Things to check |
 |---------|------------------|
-| Permission denied on `data/` | `chmod` on `shellcast-analysis/data` (see [09-ANALYSIS.md](09-ANALYSIS.md) §5.3) |
+| Permission denied on `data/` | `chmod` on `shellcast-analysis/data` so the container user can write |
 | Scheduler container not running | `docker compose up -d scheduler` from `analysis/` — [05-DAILY_OPERATIONS.md](05-DAILY_OPERATIONS.md) |
 | Cron silent failure | Redirect output: `>> ~/Desktop/cron.log 2>&1` |
 
@@ -76,7 +76,6 @@ Common issues when running `shellcast-analysis` on a workstation or the producti
 
 - Logs: `analysis/logs/{nc,sc,fl}/error.log`
 - Issues: [GitHub](https://github.com/Biosystems-Analytics-Lab/shellcast/issues)
-- Contacts in [09-ANALYSIS.md](09-ANALYSIS.md) §8
 
 ## Related
 
