@@ -11,6 +11,7 @@ import urllib.request
 from datetime import datetime
 from email.message import EmailMessage
 from typing import List
+from urllib.parse import quote_plus
 
 import constants as ct
 import geopandas as gpd
@@ -70,8 +71,8 @@ def error_process(message: str, error):
 def get_connection_string(config_db, db_name):
     """Build the MySQL (PyMySQL) connection URL from a config section."""
     return "mysql+pymysql://{}:{}@{}:{}/{}".format(
-        config_db["DB_USER"],
-        config_db["DB_PASS"],
+        quote_plus(config_db["DB_USER"]),
+        quote_plus(config_db["DB_PASS"]),
         config_db["HOST"],
         config_db["PORT"],
         db_name,
@@ -215,7 +216,7 @@ def send_email(message, state=None):
         logger.warning(f"DRY RUN: developer email NOT sent: {message}")
         return
     try:
-        # Same Gmail API sender and developer list ([FL.Developer] EMAIL_RECEIVER) as
+        # Same Gmail API sender and developer list ([Developer] EMAIL_RECEIVER) as
         # the FL developer email. Imported here because notifications imports utils.
         from management import NotificationConfig
         from notifications import GmailServices, send_gmail_message

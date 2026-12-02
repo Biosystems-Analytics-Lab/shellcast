@@ -92,8 +92,8 @@ class DirectoryConfig:
 
     @property
     def intermediate_dir(self) -> str:
-        """Directory for intermediate processing files (emptied on each access)."""
-        return self._cleared_path(self._data_root, "intermediate")
+        """Parent for intermediate files. Not emptied — subsets/tiffs clear themselves."""
+        return utils.create_directory(os.path.join(self._data_root, "intermediate"))
 
     @property
     def grb_subsets_dir(self) -> str:
@@ -191,7 +191,7 @@ class NotificationConfig:
 
     @property
     def dev_email_receivers(self):
-        return self.config["FL.Developer"]["EMAIL_RECEIVER"]
+        return self.config["Developer"]["EMAIL_RECEIVER"]
 
     @property
     def web_base_url(self):

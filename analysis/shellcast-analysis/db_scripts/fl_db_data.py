@@ -1,6 +1,7 @@
 import configparser
 import os
 from pathlib import Path
+from urllib.parse import quote_plus
 
 import geopandas as gpd
 from sqlalchemy import MetaData, Table, create_engine
@@ -14,8 +15,8 @@ fl_config = config["gcp.mysql"]
 fl_db_name = config["FL"]["DB_NAME"]
 
 connect_str = "mysql+pymysql://{}:{}@{}:{}/{}".format(
-    fl_config["DB_USER"],
-    fl_config["DB_PASS"],
+    quote_plus(fl_config["DB_USER"]),
+    quote_plus(fl_config["DB_PASS"]),
     fl_config["HOST"],
     fl_config["PORT"],
     fl_db_name,

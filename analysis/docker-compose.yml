@@ -14,9 +14,13 @@
 # One-time setup on Windows:
 #   gcloud auth application-default login          (credentials mounted below)
 #   analysis/cloud-sql-proxy (Linux binary, v2.22.0, from cloud-sql-proxy-setup.sh)
+#   copy docker-compose.override.example.yml -> docker-compose.override.yml
+#   and set CLOUD_SQL_INSTANCE_NAME (override is gitignored)
 
 x-analysis-env: &analysis-env
   GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/gcloud-adc.json
+  # Placeholder; real value belongs in gitignored docker-compose.override.yml
+  CLOUD_SQL_INSTANCE_NAME: YOUR_GCP_PROJECT:REGION:YOUR_INSTANCE
   # Production runs on Eastern time; some code (e.g. FL XMRG window) uses local time.
   TZ: America/New_York
   PROJ_DATA: /usr/share/proj

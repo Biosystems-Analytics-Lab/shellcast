@@ -5,8 +5,7 @@
 .DS_Store
 .env
 .env.*
-!.env.example
-!.env.template
+**/docker-compose.override.yml
 .eslintrc
 .prettierrc
 package.json
@@ -15,17 +14,9 @@ cloud-sql-proxy*
 config*
 analysis_settings.ini
 analysis_paths.sh
-my-cloud-sql-proxy.sh
-run-web.sh
-scripts/create-lab-pr.sh
 sqlauth*
 *.grb
-tpxmrg_inventory.json
-delete/
-bin/
-dependencies/
 logs/
-tests/
 raw/
 intermediate/
 outputs/
@@ -33,6 +24,8 @@ inputs/
 # Data directories (any depth)
 data/
 analysis/shellcast-analysis/wgrib2/
+# Local analysis helper scripts (not the pytest suite under src/tests/)
+analysis/shellcast-analysis/tests/
 **/lease_db_data.py
 node_modules/
 **/instance/
@@ -52,16 +45,12 @@ web/shellcast-web-*/scripts/*
 **/npm-debug.log*
 **/.yarn/
 venv/
-webenv/
-analysisenv/
 *credential*
 *token*
 *encrypt*
 *secret*
 !*generate_secret_key.py
 !*SECRET*
-notifications_old/
-webvenv/
 
 # Local secrets and key material (keep out of git and Docker builds)
 **/encryption.key
@@ -78,55 +67,6 @@ webvenv/
 # App Engine configuration files with sensitive data
 **/app.yaml
 
-# History files
-.Rhistory
-.Rapp.history
-
-# Session Data files
-.RData
-
-# User-specific files
-.Ruserdata
-
-# Example code in package build process
-*-Ex.R
-
-# Output files from R CMD build
-/*.tar.gz
-
-# Output files from R CMD check
-/*.Rcheck/
-
-# RStudio files
-.Rproj.user/
-
-# produced vignettes
-vignettes/*.html
-vignettes/*.pdf
-
-# OAuth2 token, see https://github.com/hadley/httr/releases/tag/v0.3
-.httr-oauth
-
-# knitr and R markdown default cache directories
-*_cache/
-/cache/
-
-# Temporary files created by R markdown
-*.utf8.md
-*.knit.md
-
-# R Environment Variables
-.Renviron
-ncep-lib-utils/
 .python-version
 
-# App configuration files with sensitive information
-**/app.yaml
-
 **/static/lib/ol.js
-
-# NC standalone text notification tests (local / manual use)
-web/shellcast-web-nc/text_notification_standalone_tests/
-
-# Internal analysis input inventory (share out of band; not in the public repo)
-docs/analysis/INPUT_DATA_INTERNAL.md

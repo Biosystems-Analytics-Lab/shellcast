@@ -181,7 +181,7 @@ Host paths `shellcast-analysis/analysis_settings.ini`, `data/`, and `logs/` are 
 | Who | When the mail is sent |
 |-----|------------------------|
 | **Growers (users)** | Forecast emails when `ENABLE_NOTIFICATIONS = true` and the user opted in |
-| **Developers** | Alerts when analysis fails or data is not saved (`[FL.Developer] EMAIL_RECEIVER`) |
+| **Developers** | Alerts when analysis fails or data is not saved (`[Developer] EMAIL_RECEIVER`) |
 
 ### 10.1 OAuth client JSON
 

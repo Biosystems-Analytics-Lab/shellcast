@@ -1,0 +1,5 @@
+# Shell scripts and crontab must stay LF; CRLF breaks bash in the Linux container.
+docker/**/*.sh text eol=lf
+docker/crontab text eol=lf
+shellcast-analysis/**/*.sh text eol=lf
+*.sh text eol=lf
