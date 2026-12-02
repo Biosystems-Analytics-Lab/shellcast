@@ -216,7 +216,7 @@ def send_email(message, state=None):
         logger.warning(f"DRY RUN: developer email NOT sent: {message}")
         return
     try:
-        # Same Gmail API sender and developer list ([FL.Developer] EMAIL_RECEIVER) as
+        # Same Gmail API sender and developer list ([Developer] EMAIL_RECEIVER) as
         # the FL developer email. Imported here because notifications imports utils.
         from management import NotificationConfig
         from notifications import GmailServices, send_gmail_message

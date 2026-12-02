@@ -96,7 +96,7 @@ After sends, `NotificationLogManager` appends rows to `notification_log` via SQL
 
 ## Developer alert emails
 
-No routine developer email is sent. (The daily Florida email with CSV attachments was removed.) The developers in `[FL.Developer] EMAIL_RECEIVER` are emailed, for any state, only when data is not saved to the database. The specific cases (`utils.send_email`):
+No routine developer email is sent. (The daily Florida email with CSV attachments was removed.) The developers in `[Developer] EMAIL_RECEIVER` are emailed, for any state, only when data is not saved to the database. The specific cases (`utils.send_email`):
 
 | Situation | Where |
 |-----------|-------|

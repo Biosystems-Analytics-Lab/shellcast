@@ -7,7 +7,7 @@
 **/.DS_Store
 **/*.grb
 
-# Local env and settings with secrets
+# Local settings with secrets (and any stray env files)
 .env
 .env.*
 shellcast-analysis/analysis_settings.ini

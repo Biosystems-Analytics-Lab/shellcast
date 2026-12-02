@@ -73,7 +73,7 @@ Shared email settings:
 
 Read by `NotificationConfig` in `src/management.py`.
 
-### `[FL.Developer]`
+### `[Developer]`
 
 | Key | Purpose |
 |-----|---------|

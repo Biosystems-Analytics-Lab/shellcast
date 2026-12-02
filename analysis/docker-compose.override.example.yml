@@ -1,0 +1,9 @@
+# Copy to docker-compose.override.yml and set your instance (override is gitignored):
+#   cp docker-compose.override.example.yml docker-compose.override.yml
+services:
+  analysis:
+    environment:
+      CLOUD_SQL_INSTANCE_NAME: YOUR_GCP_PROJECT:REGION:YOUR_INSTANCE
+  scheduler:
+    environment:
+      CLOUD_SQL_INSTANCE_NAME: YOUR_GCP_PROJECT:REGION:YOUR_INSTANCE

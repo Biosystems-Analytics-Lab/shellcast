@@ -70,7 +70,7 @@ First-time Docker login and credentials mount: [01-GETTING_STARTED.md](01-GETTIN
 | State logs clean | `analysis/logs/{nc,sc,fl}/info.log` (and `error.log`) |
 | DB has today’s probabilities | Each state’s `cmu_probabilities` with `DATE(created) = CURDATE()` |
 | Grower emails (production) | Gmail sent folder; `notification_log` where that table exists |
-| Developer “nothing saved” alert only if needed | Inbox for `[FL.Developer] EMAIL_RECEIVER`; `logs/host_check.log` |
+| Developer “nothing saved” alert only if needed | Inbox for `[Developer] EMAIL_RECEIVER`; `logs/host_check.log` |
 
 ## Logs to check on a bad morning
 
