@@ -100,7 +100,19 @@ The container mounts `analysis/cloud-sql-proxy` and runs it **inside Linux**. Do
 | `linux/amd64` (typical on Windows / Intel Mac) | `cloud-sql-proxy.linux.amd64` |
 | `linux/arm64` (Apple Silicon, native) | `cloud-sql-proxy.linux.arm64` |
 
-From `analysis/` (example for amd64, version **v2.22.0**):
+From the **repository root** (preferred — downloads the Linux binary for Docker and a host binary when needed):
+
+```bash
+sh cloud-sql-proxy-setup.sh
+```
+
+On **Windows PowerShell**:
+
+```powershell
+.\cloud-sql-proxy-setup.ps1
+```
+
+Manual download from `analysis/` (example for amd64, version **v2.22.0**):
 
 ```bash
 curl -fsSL \
@@ -109,7 +121,7 @@ curl -fsSL \
 chmod +x cloud-sql-proxy
 ```
 
-On Apple Silicon, replace `linux.amd64` with `linux.arm64`.
+On Apple Silicon Docker, use `linux.arm64` or `.\cloud-sql-proxy-setup.ps1 -DockerArch arm64` / `DOCKER_ARCH=arm64 sh cloud-sql-proxy-setup.sh`.
 
 Set the Cloud SQL instance connection name when you run (do not commit the real value):
 

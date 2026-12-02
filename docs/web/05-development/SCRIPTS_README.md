@@ -29,7 +29,7 @@ An enhanced version of the staging cleanup script with multiple options and bett
 ./scripts/cleanup-staging-enhanced.sh -f
 
 # Clean staging for specific project
-./scripts/cleanup-staging-enhanced.sh -p ncsu-shellcast
+./scripts/cleanup-staging-enhanced.sh -p YOUR_PROJECT_ID
 
 # List staging files instead of deleting
 ./scripts/cleanup-staging-enhanced.sh -l
@@ -81,7 +81,7 @@ A comprehensive deployment script that combines App Engine deployment with autom
 ./scripts/deploy-and-cleanup.sh -d web/shellcast-web-fl -n
 
 # Only run cleanup (skip deployment)
-./scripts/deploy-and-cleanup.sh -c -p ncsu-shellcast
+./scripts/deploy-and-cleanup.sh -c -p YOUR_PROJECT_ID
 
 # Deploy with no-cache option
 ./scripts/deploy-and-cleanup.sh -d web/shellcast-web-fl --no-cache
@@ -177,12 +177,7 @@ Before using these scripts, ensure you have:
 
 2. **No-Cache Deployment:** After cleaning staging files, you may need to use `--no-cache` for the next deployment to avoid issues with cached files.
 
-3. **Project Names:** The scripts support these project names:
-
-   - `ncsu-shellcast` (main project)
-   - `shellcast-fl` (Florida)
-   - `shellcast-nc` (North Carolina)
-   - `shellcast-sc` (South Carolina)
+3. **Project Names:** Pass your GCP project ID with `-p` / `--project` (default: current `gcloud` project). Older multi-project cleanup (`-a`) may still list legacy project IDs in the script itself — prefer an explicit `-p YOUR_PROJECT_ID`.
 
 4. **Safety:** The scripts include confirmation prompts by default. Use `-f` flag to skip confirmation for automated workflows.
 

@@ -52,11 +52,11 @@ Cron inside the `scheduler` container can only run if **Docker Desktop is up** a
 
 They run only while a user is logged in (Docker Desktop needs a session). If the PC is off or Docker cannot start, neither task can send mail.
 
-**One-time setup (not a daily script).** The block below is Windows `schtasks` commands that *create* those two Task Scheduler entries once on a PC. They are not run by hand every morning; after they exist, Windows starts them at 6:00 and 7:00. Change the path if the repo is elsewhere. Remove with `schtasks /Delete /TN "<name>" /F`.
+**One-time setup (not a daily script).** The block below is Windows `schtasks` commands that *create* those two Task Scheduler entries once on the production PC. They are not run by hand every morning; after they exist, Windows starts them at 6:00 and 7:00. Replace `PATH_TO_REPO` with the absolute path to your clone. Remove with `schtasks /Delete /TN "<name>" /F`.
 
 ```text
-schtasks /Create /F /TN "ShellCast Docker Start" /SC DAILY /ST 06:00 /TR "cmd /c docker desktop start && docker compose -f D:\GitHub\shellcast\analysis\docker-compose.yml up -d scheduler"
-schtasks /Create /F /TN "ShellCast Check Saved" /SC DAILY /ST 07:00 /TR "cmd /c docker desktop start && docker compose -f D:\GitHub\shellcast\analysis\docker-compose.yml run --rm -T analysis bash /opt/shellcast/docker/run-check.sh"
+schtasks /Create /F /TN "ShellCast Docker Start" /SC DAILY /ST 06:00 /TR "cmd /c docker desktop start && docker compose -f PATH_TO_REPO\analysis\docker-compose.yml up -d scheduler"
+schtasks /Create /F /TN "ShellCast Check Saved" /SC DAILY /ST 07:00 /TR "cmd /c docker desktop start && docker compose -f PATH_TO_REPO\analysis\docker-compose.yml run --rm -T analysis bash /opt/shellcast/docker/run-check.sh"
 ```
 
 First-time Docker login and credentials mount: [01-GETTING_STARTED.md](01-GETTING_STARTED.md).

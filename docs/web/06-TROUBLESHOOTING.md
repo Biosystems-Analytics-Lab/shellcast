@@ -27,7 +27,7 @@ Symptoms when running or deploying `shellcast-web-{nc,sc,fl}`.
 | Symptom | Things to check |
 |---------|------------------|
 | Sign-in fails locally | `GOOGLE_APPLICATION_CREDENTIALS` points to valid Firebase Admin JSON |
-| Works on GAE, not local | Service account file and Firebase project match `ncsu-shellcast` |
+| Works on GAE, not local | Service account file and Firebase project match your GCP/Firebase project |
 
 ## Notifications
 

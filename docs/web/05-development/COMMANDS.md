@@ -99,19 +99,6 @@ cd web/shellcast-web-{fl|nc|sc}
 python main.py
 ```
 
-### Testing Commands
-
-```bash
-# Run all tests
-python -m pytest -v
-
-# Run with coverage
-python -m pytest -v --cov
-
-# Generate HTML coverage report
-coverage html
-```
-
 ## Data Analysis Commands
 
 ### Run Analysis Scripts
@@ -146,9 +133,8 @@ find . -name "*.tmp" -delete
 | --------------------- | --------------------------------------------------------- |
 | Deploy to App Engine  | `gcloud app deploy`                                       |
 | Clean staging storage | `gsutil -m rm "gs://staging.PROJECT_NAME.appspot.com/**"` |
-| Start Cloud SQL proxy | `source my-cloud-sql-proxy-connection.sh`                 |
+| Start Cloud SQL proxy | `./my-cloud-sql-proxy.sh web` (repo root; not `source`)  |
 | Check project         | `gcloud info`                                             |
-| Run tests             | `python -m pytest -v`                                     |
 
 ## Notes
 

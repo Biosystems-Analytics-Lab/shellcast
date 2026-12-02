@@ -9,7 +9,7 @@ ShellCast runs **three separate Flask applications** on Google App Engine. They 
 | | North Carolina | South Carolina | Florida |
 |--|----------------|----------------|---------|
 | **Directory** | `web/shellcast-web-nc` | `web/shellcast-web-sc` | `web/shellcast-web-fl` |
-| **Database** | `shellcast_nc` | `shellcast_sc` | `shellcast_fl` |
+| **Database** | Per-state MySQL DB (`DB_NAME`) | Per-state MySQL DB (`DB_NAME`) | Per-state MySQL DB (`DB_NAME`) |
 | **Deploy `cron.yaml`** | Yes (SMS + orchestration) | No | No |
 | **Bandwidth callback URL** | NC only (primary) | Via NC forward | Via NC forward |
 | **SMS send trigger** | GAE cron on NC; NC HTTP-calls FL/SC | NC orchestrator → `/send-bandwidth-message` | NC orchestrator → `/send_bandwidth_message` |
@@ -18,13 +18,13 @@ ShellCast runs **three separate Flask applications** on Google App Engine. They 
 
 ## Production URLs (typical)
 
-Verify in your GAE console — service names may differ:
+Verify in your GAE console — project and service names differ by environment:
 
 | State | URL pattern |
 |-------|-------------|
-| NC | `https://ncsu-shellcast.appspot.com` or `https://shellcast-nc-dot-ncsu-shellcast.appspot.com` |
-| SC | `https://shellcast-sc-dot-ncsu-shellcast.appspot.com` |
-| FL | `https://shellcast-fl-dot-ncsu-shellcast.appspot.com` |
+| NC | `https://YOUR_PROJECT.appspot.com` or `https://SERVICE-dot-YOUR_PROJECT.appspot.com` |
+| SC | `https://SERVICE-dot-YOUR_PROJECT.appspot.com` |
+| FL | `https://SERVICE-dot-YOUR_PROJECT.appspot.com` |
 
 `EMAIL_SECRET_KEY` in each app's environment must match the same state's `[*.Notification]` section in analysis `analysis_settings.ini` so unsubscribe links work ([03-NOTIFICATIONS.md](03-NOTIFICATIONS.md)).
 

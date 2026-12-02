@@ -10,7 +10,19 @@
 .prettierrc
 package.json
 package-lock.json
-cloud-sql-proxy*
+# Cloud SQL Auth Proxy binaries (downloaded; not setup scripts)
+cloud-sql-proxy
+cloud-sql-proxy.exe
+**/cloud-sql-proxy
+**/cloud-sql-proxy.exe
+analysis/cloud-sql-proxy*
+web/cloud-sql-proxy*
+!cloud-sql-proxy-setup.sh
+!cloud-sql-proxy-setup.ps1
+
+# Local proxy launcher with instance connection name (copy from template)
+my-cloud-sql-proxy.sh
+
 config*
 analysis_settings.ini
 analysis_paths.sh

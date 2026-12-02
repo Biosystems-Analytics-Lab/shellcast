@@ -27,7 +27,7 @@ NC was built first; SC and FL were added by copying and adapting that codebase â
 | Deploying to Google App Engine | [04-DEPLOY_GAE.md](04-DEPLOY_GAE.md) |
 | Day-to-day code changes, commands, scripts | [05-DEVELOPMENT.md](05-DEVELOPMENT.md) (+ [05-development/](05-development/)) |
 | Something broke (502, DB, host errors) | [06-TROUBLESHOOTING.md](06-TROUBLESHOOTING.md) |
-| Full legacy setup detail (long reference) | [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) |
+| Full setup detail (long reference) | [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) |
 
 ## Reading order
 
@@ -40,7 +40,7 @@ NC was built first; SC and FL were added by copying and adapting that codebase â
 | 4 | [04-DEPLOY_GAE.md](04-DEPLOY_GAE.md) | Deploy to App Engine (NC first) |
 | 5 | [05-DEVELOPMENT.md](05-DEVELOPMENT.md) | Development tasks; subsections in [05-development/](05-development/) (`COMMANDS.md`, `SCRIPTS_README.md`, â€¦) |
 | 6 | [06-TROUBLESHOOTING.md](06-TROUBLESHOOTING.md) | Common failures |
-| 7 | [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) | Detailed legacy reference (structure, testing, contacts) |
+| 7 | [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) | Detailed reference (structure, config, testing, contacts) |
 
 ## Repository layout
 
@@ -58,7 +58,7 @@ Each app has its own `main.py`, `app.yaml`, `routes/`, `templates/`, `static/`, 
 | Component | Version | Where defined |
 |-----------|---------|---------------|
 | OpenLayers (`ol`) | **9.2.4** | `web/shellcast-web-nc/package.json` |
-| Cloud SQL Auth Proxy | **2.22.0** | `cloud-sql-proxy-setup.sh` |
+| Cloud SQL Auth Proxy | **2.22.0** | `cloud-sql-proxy-setup.sh` / `.ps1` |
 | Python runtime (GAE) | **3.11** | Each app's `app.yaml` (`runtime: python311`) |
 
 ## Related documentation

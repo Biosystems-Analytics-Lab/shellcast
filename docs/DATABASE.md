@@ -43,14 +43,15 @@ Database table descriptions as below. Each state has a slightly different set of
   - Stores a log of all notifications that are sent to users.
   - Each notification is associated with a user that the notification is sent to as well as the closure probability that triggered the notification.
 
-There are 3 "databases" in the Cloud SQL MySQL instance: `shellcast_fl`, `shellcast_nc`, and `shellcast_sc` production database that the live, public site uses. `shellcast_dev` is the development database that is used when running the application on a local machine. `shellcast_testing` is a database that is used for running the unit tests for the application. `shellcast_testing` is wiped clean after every test. </br></br>
-Alternatively, you can use locally installed MySQL or a Docker MySQL image for ShellCast analysis development. Modify the `analysis_settings.ini` database connection variable and the database name in `[state]_main.py` to use the new database connection.
+The Cloud SQL MySQL instance holds **one database per state** (NC, SC, FL). Exact database names live in each app’s config (`DB_NAME` in web `.env` / `app.yaml`, and `[NC]` / `[SC]` / `[FL]` in analysis `analysis_settings.ini`) — do not hard-code them in docs or commits.
+
+Local and test workflows usually point at Cloud SQL through the Auth Proxy with `SAVE_TO_DB = false` (or a separate non-production database your team maintains). You can also use a local MySQL / Docker MySQL instance by changing host/port/`DB_NAME` in `analysis_settings.ini` (analysis) or `.env` (web).
 
 Canonical DDL: `analysis/shellcast-analysis/db_scripts/shellcast_create_db_{nc,sc,fl}.sql`.
 
 Entity-relationship diagrams below use [Mermaid](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) (renders on GitHub). Solid lines are foreign keys declared in SQL; dotted lines are joins used by the app or stored procedures but not enforced as FKs.
 
-### North Carolina — `shellcast_nc`
+### North Carolina
 
 NC stores closure probabilities **per CMU** (`cmu_probabilities.cmu_name`). Leases carry `cmu_name`; daily analysis joins lease → CMU probability. SMS delivery events for **all states** are logged in NC’s `notification_events` table.
 
@@ -128,7 +129,7 @@ erDiagram
     }
 ```
 
-### South Carolina — `shellcast_sc`
+### South Carolina
 
 SC stores closure probabilities **per lease** (`cmu_probabilities.lease_id`). There is no `cmus` or `notification_log` table in the create script; SMS events are logged to **NC** `notification_events` via the orchestrator API.
 
@@ -177,7 +178,7 @@ erDiagram
     }
 ```
 
-### Florida — `shellcast_fl`
+### Florida
 
 FL uses a rich **`cmus`** table (FDACS harvest areas, rainfall rules, seasons). Leases reference `cmus.id`; daily probabilities are **per CMU** with **today only** (`prob_1d_perc`). Forecast email uses `notification_log`; SMS events go to NC `notification_events` like SC.
 
@@ -335,10 +336,11 @@ SHOW GRANTS FOR '<user name>'@'%';
 ### 3.2 Using MySQL Client
 
 1. See [Connect using a MySQL client](https://cloud.google.com/sql/docs/mysql/connect-admin-ip#install-mysql-client)
-2. In terminal, type in SQL query to download the table as a CSV file. For example, to download the `cmu_probabilities` table in the `shellcast_nc` database, you can use the following query:
+2. In terminal, type in SQL query to download the table as a CSV file. For example, to download `cmu_probabilities` from a state database:
 
 ```sql
-   SELECT * FROM shellcast_nc.cmu_probabilities INTO OUTFILE '/path/to/directory/nc_cmu_probabilities.csv' FIELDS TERMINATED BY ',' ENCLOSED BY '"' LINES TERMINATED BY '\n';
+   USE your_state_db;
+   SELECT * FROM cmu_probabilities INTO OUTFILE '/path/to/directory/cmu_probabilities.csv' FIELDS TERMINATED BY ',' ENCLOSED BY '"' LINES TERMINATED BY '\n';
 ```
 
 ## 5. Editing User Information and Leases
@@ -348,4 +350,4 @@ SHOW GRANTS FOR '<user name>'@'%';
 
 ## 5. Contact Information
 
-If you have any questions, feedback, or suggestions please submit [GitHub issues](https://github.com/Biosystems-Analytics-Lab/shellcast/issues). You can also reach out to Sheila Saia (ssaia at ncsu dot edu) or Natalie Nelson (nnelson4 at ncsu dot edu).
+If you have any questions, feedback, or suggestions please submit [GitHub issues](https://github.com/Biosystems-Analytics-Lab/shellcast/issues). You can also reach out to Makiko Shukunobe (mshukun at ncsu dot edu) or Natalie Nelson (nnelson4 at ncsu dot edu).

@@ -99,38 +99,23 @@ Use a relatively short folder path; very long paths can break Cloud SQL Unix soc
 
 ### 2. Run analysis locally
 
-Full walkthrough: [docs/analysis/01-GETTING_STARTED.md](docs/analysis/01-GETTING_STARTED.md).
+Full walkthrough: [docs/analysis/01-GETTING_STARTED.md](docs/analysis/01-GETTING_STARTED.md) (Docker).
 
 Summary:
 
 ```bash
 cd analysis/shellcast-analysis
 cp analysis_settings.template.ini analysis_settings.ini
-cp analysis_paths.template.sh analysis_paths.sh
-# Edit both files for your machine (see docs/analysis/02-CONFIGURATION.md)
-
+# Edit for your machine (see docs/analysis/02-CONFIGURATION.md)
 cd ..
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+
+sh ../cloud-sql-proxy-setup.sh   # or on Windows: ..\cloud-sql-proxy-setup.ps1
+docker compose build
+docker compose run --rm -e SHELLCAST_DRY_RUN=1 analysis \
+  bash /opt/shellcast/docker/run-analysis-job.sh
 ```
 
-In a **separate terminal**, start the Cloud SQL proxy (credentials from a project administrator):
-
-```bash
-./cloud-sql-proxy --port 3306 your-project:region:instance-name
-```
-
-Smoke test one state (with proxy running and venv active):
-
-```bash
-cd analysis/shellcast-analysis
-source analysis_paths.sh
-source "$VENV_ACTIVATE_PATH"
-python nc_main.py
-```
-
-Use `sc_main.py` or `fl_main.py` for other states when inputs are ready. Dev machines often set `SAVE_TO_DB = false` in `analysis_settings.ini` until you intend to write to the database.
+Dev machines often set `SAVE_TO_DB = false` in `analysis_settings.ini` until you intend to write to the database. Daily production schedule: [docs/analysis/05-DAILY_OPERATIONS.md](docs/analysis/05-DAILY_OPERATIONS.md).
 
 ### 3. Run a web app locally
 

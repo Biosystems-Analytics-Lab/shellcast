@@ -13,7 +13,7 @@
 #
 # One-time setup on Windows:
 #   gcloud auth application-default login          (credentials mounted below)
-#   analysis/cloud-sql-proxy (Linux binary, v2.22.0, from cloud-sql-proxy-setup.sh)
+#   from repo root: .\cloud-sql-proxy-setup.ps1   (Linux binary -> analysis/cloud-sql-proxy)
 #   copy docker-compose.override.example.yml -> docker-compose.override.yml
 #   and set CLOUD_SQL_INSTANCE_NAME (override is gitignored)
 

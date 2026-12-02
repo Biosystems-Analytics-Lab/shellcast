@@ -2,7 +2,7 @@
 
 > **Doc 8 of 8** · [← 7. Development](07-DEVELOPMENT.md) · [Index](README.md)
 
-Common issues when running `shellcast-analysis` on a workstation or the production iMac.
+Common issues when running `shellcast-analysis` locally or on the production **Docker** analysis host.
 
 ## Cloud SQL / proxy
 

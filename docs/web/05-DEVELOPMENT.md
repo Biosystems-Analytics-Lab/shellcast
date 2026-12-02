@@ -2,7 +2,7 @@
 
 > **Doc 5 of 7** · [← 4. Deploy GAE](04-DEPLOY_GAE.md) · [Index](README.md) · [Next: 6. Troubleshooting →](06-TROUBLESHOOTING.md)
 
-Common tasks after [01-GETTING_STARTED.md](01-GETTING_STARTED.md). For exhaustive step-by-step history, see [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) §4–6.
+Common tasks after [01-GETTING_STARTED.md](01-GETTING_STARTED.md). For longer setup detail, see [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) §4–6.
 
 ## Run locally
 
@@ -50,7 +50,7 @@ gcloud app deploy app.yaml cron.yaml   # NC only for cron.yaml
 Free-tier limits on service versions and staging bucket size. Delete old versions in Cloud Console; clean staging images when rollback is not needed.
 
 ```bash
-gsutil -m rm "gs://staging.ncsu-shellcast.appspot.com/**"
+gsutil -m rm "gs://staging.YOUR_PROJECT.appspot.com/**"
 ```
 
 See [05-development/COMMANDS.md](05-development/COMMANDS.md) and [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) §5.4.
@@ -67,7 +67,7 @@ Use your branch name instead of `main` if your team works on branches. See [GETT
 
 ## Tests
 
-Unit tests under each app's `tests/` are **out of date** in places. See [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) §6 before relying on CI.
+There is **no** maintained web unit-test suite in the repository right now (outdated suites were removed). Reintroduce tests only when they pass against the current `.env` / `app.yaml` setup — see [05-development/TODOs.md](05-development/TODOs.md).
 
 ## External links (shared across NC/SC/FL)
 

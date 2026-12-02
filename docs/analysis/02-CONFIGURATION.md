@@ -4,7 +4,7 @@
 
 ShellCast analysis (Docker) needs one local settings file, **`analysis_settings.ini`**: databases, shapefile names, and notification flags.
 
-Cloud SQL proxy path, instance name, and cron schedule live in `analysis/docker/` (`run-with-proxy.sh`, `crontab`), not in a host shell path file. `analysis_paths.sh` is unused by the Docker workflow.
+Cloud SQL proxy path, instance name, and cron schedule live in `analysis/docker/` (`run-with-proxy.sh`, `crontab`), not in a host shell path file.
 
 The runtime settings file is **gitignored**. Copy from the tracked template:
 

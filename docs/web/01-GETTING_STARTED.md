@@ -18,7 +18,7 @@ This guide is for **developers** setting up a state web app locally. For project
 cd web/shellcast-web-nc   # or shellcast-web-sc / shellcast-web-fl
 ```
 
-Each state is a **separate** Flask app with its own `.env`, `app.yaml`, and database name (`shellcast_nc`, `shellcast_sc`, `shellcast_fl`).
+Each state is a **separate** Flask app with its own `.env`, `app.yaml`, and per-state database (`DB_NAME` in the env file).
 
 ---
 
@@ -46,7 +46,6 @@ python3 -m venv venv
 source venv/bin/activate
 pip install --upgrade pip
 pip install -r shellcast-web-nc/requirements.txt
-pip install -r shellcast-web-nc/requirements-test.txt   # optional, for tests
 ```
 
 NC, SC, and FL requirements are aligned; installing from NC covers the others. **`python-dotenv`** is required so `.env` is loaded at startup.
@@ -63,16 +62,18 @@ From the **repository root**:
 
 ```bash
 sh cloud-sql-proxy-setup.sh
+# Windows PowerShell: .\cloud-sql-proxy-setup.ps1
 ```
 
 This installs:
 
 | Binary | Purpose |
 |--------|---------|
-| `analysis/cloud-sql-proxy` | Analysis server / cron (TCP port 3306) |
-| `web/cloud-sql-proxy` | Local web dev (Unix socket) |
+| `analysis/cloud-sql-proxy` | Linux binary for analysis **Docker** (TCP inside the container) |
+| `web/cloud-sql-proxy` (macOS/Linux) or `web/cloud-sql-proxy.exe` (Windows) | Local web host proxy |
+| `analysis/cloud-sql-proxy.exe` (Windows only) | Optional host TCP outside Docker |
 
-It also creates `/tmp/shellcast-csql/` (short path for macOS socket length limits).
+On macOS/Linux it also creates `/tmp/shellcast-csql/` (short path for socket length limits). **Windows has no Cloud SQL Unix sockets** — run `./my-cloud-sql-proxy.sh web` for TCP on port 3306 and point the app at TCP (e.g. set `SQLALCHEMY_DATABASE_URI` in `.env` to `mysql+pymysql://USER:PASS@127.0.0.1:3306/DB_NAME`).
 
 Create your local proxy script from the template (gitignored — do not commit the real connection name):
 
@@ -234,4 +235,4 @@ Open the URL in the console (NC often uses port **3361** — check `PORT` in `.e
 | SMS / email split | [03-NOTIFICATIONS.md](03-NOTIFICATIONS.md) |
 | Command cheat sheet | [05-development/COMMANDS.md](05-development/COMMANDS.md) |
 | Problems | [06-TROUBLESHOOTING.md](06-TROUBLESHOOTING.md) |
-| Legacy long reference | [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) |
+| Detailed long reference | [07-WEB_REFERENCE.md](07-WEB_REFERENCE.md) |

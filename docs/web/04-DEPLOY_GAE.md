@@ -94,15 +94,15 @@ If `.env` is in `.gcloudignore` (or missing), GAE uses only `app.yaml` `env_vari
 
 Flask/Werkzeug checks the request `Host` header against `TRUSTED_HOSTS`. This can be triggered by:
 
-- **Browser/GAE**: Hosts like `ncsu-shellcast.appspot.com` or version URLs (e.g. `staging-dot-default-dot-ncsu-shellcast.appspot.com`). The apps allow `.appspot.com`, `localhost`, and `127.0.0.1`.
-- **Webhooks**: Incoming callbacks (e.g. **Bandwidth** → `/api/bandwidth/callback`) are sent by the provider's servers. If that provider sends a `Host` header that doesn't match `TRUSTED_HOSTS`, you get "Host validation failed". NC also forwards callbacks to FL/SC at `shellcast-fl-dot-...appspot.com`; those use `.appspot.com` and are already allowed.
+- **Browser/GAE**: Hosts like `YOUR_PROJECT.appspot.com` or version URLs (e.g. `staging-dot-default-dot-YOUR_PROJECT.appspot.com`). The apps allow `.appspot.com`, `localhost`, and `127.0.0.1`.
+- **Webhooks**: Incoming callbacks (e.g. **Bandwidth** → `/api/bandwidth/callback`) are sent by the provider's servers. If that provider sends a `Host` header that doesn't match `TRUSTED_HOSTS`, you get "Host validation failed". NC also forwards callbacks to FL/SC at their `SERVICE-dot-YOUR_PROJECT.appspot.com` hosts; those use `.appspot.com` and are already allowed.
 
 If a webhook still fails: in Cloud Logging, find the failing request and check the `Host` (or `X-Forwarded-Host`) header. Add that value (or a pattern like `.provider.com`) to `TRUSTED_HOSTS` in `main.py`. As a last resort you can set `TRUSTED_HOSTS = None` to allow any host (weaker security).
 
 ## Prerequisites
 
 - `gcloud` CLI installed and logged in: `gcloud auth login`
-- Project set: `gcloud config set project ncsu-shellcast` (or your project ID)
+- Project set: `gcloud config set project YOUR_PROJECT_ID`
 - App Engine application created in the project (first-time: `gcloud app create` if prompted)
 - **`app.yaml`** in each app directory with production secrets (gitignored — copy from `app.yaml.template` or a project administrator). Cloud SQL on GAE uses `DB_UNIX_SOCKET_PATH_PREFIX: "/cloudsql/"`; you do not create that folder — see [01-GETTING_STARTED.md](01-GETTING_STARTED.md) §4.
 
@@ -118,7 +118,7 @@ gcloud app deploy app.yaml cron.yaml --no-promote -v staging
 
 After deploy, the CLI prints the version URL, e.g.:
 
-`https://staging-dot-default-dot-ncsu-shellcast.appspot.com`
+`https://staging-dot-default-dot-YOUR_PROJECT.appspot.com`
 
 Open that URL and verify the app. When satisfied, either:
 
@@ -156,13 +156,11 @@ cd web/shellcast-web-nc && gcloud app deploy app.yaml cron.yaml --quiet && cd ..
 ## After deploy – verify
 
 1. **Homepage / login**
-   - NC: https://shellcast-nc-dot-ncsu-shellcast.appspot.com/
-   - FL: https://shellcast-fl-dot-ncsu-shellcast.appspot.com/
-   - SC: https://shellcast-sc-dot-ncsu-shellcast.appspot.com/
+   - NC / FL / SC: open each service URL from the GAE console (`https://SERVICE-dot-YOUR_PROJECT.appspot.com/`)
 
 2. **Bandwidth callback (NC only)**
-   In Bandwidth dashboard, callback URL should be:
-   `https://shellcast-nc-dot-ncsu-shellcast.appspot.com/api/bandwidth/callback`
+   In Bandwidth dashboard, callback URL should be the NC service URL plus
+   `/api/bandwidth/callback`
 
 3. **Cron**
    - GAE Console → App Engine → Cron jobs: you should see one job per service (NC, FL, SC) for `/send-bandwidth-message` at 07:00 America/New_York.

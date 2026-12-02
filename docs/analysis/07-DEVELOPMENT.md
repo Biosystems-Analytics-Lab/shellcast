@@ -24,35 +24,33 @@ Source code lives on [GitHub](https://github.com/Biosystems-Analytics-Lab/shellc
 
 ## Local development tips
 
-- Use `SAVE_TO_DB = false` in dev `analysis_settings.ini` to avoid writing test data to production (use a dev database if available).
-- Run **one state** at a time: `python nc_main.py`
-- Logs: `analysis/logs/{state}/`
+- Prefer **Docker** (`docker compose` from `analysis/`) so GDAL/CDO/wgrib match production — see [01-GETTING_STARTED.md](01-GETTING_STARTED.md).
+- Use `SAVE_TO_DB = false` in `analysis_settings.ini` to avoid writing test data to production databases.
+- Run **one state** at a time, e.g. `docker compose run --rm analysis bash /opt/shellcast/docker/run-with-proxy.sh python nc_main.py`
+- Logs: `shellcast-analysis/logs/` (cron) and state logs under the analysis data/log mounts
 - Tests: `analysis/shellcast-analysis/run_tests.py`, `src/tests/test_email_notification.py`
 
-## Deploying to the production analysis server
+## Deploying to the production analysis host
 
-Production often lives outside the repo path (e.g. a copy under `Downloads/analysis/shellcast-analysis`). Typical process:
+Production runs the **same git checkout** under Docker (`analysis/docker-compose.yml` + scheduler). There is no separate `Downloads/analysis` tree.
 
-### 1. Backup
+### 1. Backup local secrets (optional but wise)
 
-```bash
-cp -a /path/to/shellcast-analysis /path/to/shellcast-analysis.backup-$(date +%Y%m%d)
-```
+Copy aside (do not commit): `analysis_settings.ini`, `gmail-api-token.json`, and any credential JSON files.
 
-Especially: `analysis_settings.ini`, `gmail-api-token.json`.
-
-### 2. Pull code only
+### 2. Pull code
 
 ```bash
-cd /path/to/shellcast   # git root
+cd /path/to/shellcast   # git root on the analysis host
 git pull
 ```
 
-Or copy specific files from your dev clone:
+Rebuild if the `Dockerfile` or system packages changed:
 
-- `src/**/*.py`
-- `nc_main.py`, `sc_main.py`, `fl_main.py`
-- `setup_logging.py`
+```bash
+cd analysis
+docker compose build
+```
 
 ### 3. Do not overwrite (gitignored)
 
@@ -63,13 +61,20 @@ Or copy specific files from your dev clone:
 | `data/` | GRIB cache and shapefiles |
 | `analysis/cloud-sql-proxy` | Linux proxy binary mounted into Docker |
 
-`git pull` does not change gitignored files. Avoid `rsync` of the whole repo tree onto production.
+`git pull` does not change gitignored files. Avoid `rsync` of the whole tree onto production over those files.
 
-### 4. Deploy web if notifications changed
+### 4. Restart scheduler if needed
+
+```bash
+cd analysis
+docker compose up -d scheduler
+```
+
+### 5. Deploy web if notifications changed
 
 If `notifications.py` or unsubscribe behavior changed, deploy the relevant **shellcast-web-{nc,sc,fl}** apps so `/u/<token>` and `EMAIL_SECRET_KEY` stay aligned. See [06-NOTIFICATIONS_ANALYSIS.md](06-NOTIFICATIONS_ANALYSIS.md).
 
-### 5. Smoke test
+### 6. Smoke test
 
 From `analysis/`:
 

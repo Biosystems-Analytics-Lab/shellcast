@@ -10,7 +10,7 @@ Files in this folder are **numbered** (`01-` … `08-`) so you can read them in 
 |---|----------|---------|
 | — | **README.md** (this file) | Index, system overview, layout |
 | 1 | [01-GETTING_STARTED.md](01-GETTING_STARTED.md) | First successful run on your machine |
-| 2 | [02-CONFIGURATION.md](02-CONFIGURATION.md) | `analysis_settings.ini`, `analysis_paths.sh`, secrets |
+| 2 | [02-CONFIGURATION.md](02-CONFIGURATION.md) | `analysis_settings.ini`, Docker proxy/cron, secrets |
 | 3 | [03-STATE_ANALYSIS.md](03-STATE_ANALYSIS.md) | NC vs SC vs FL analysis; GIS flows; PQPF/XMRG reference |
 | 4 | [04-DATA_PREP_README.md](04-DATA_PREP_README.md) | Spatial input prep overview (all states; FL ArcPy scripts) |
 | 5 | [05-DAILY_OPERATIONS.md](05-DAILY_OPERATIONS.md) | Production Docker scheduler and host tasks |
@@ -29,7 +29,7 @@ Files in this folder are **numbered** (`01-` … `08-`) so you can read them in 
 | Person running the daily Docker schedule | [05-DAILY_OPERATIONS.md](05-DAILY_OPERATIONS.md) |
 | Changing code or deploying to production | [07-DEVELOPMENT.md](07-DEVELOPMENT.md) |
 | Email alerts from the analysis server | [06-NOTIFICATIONS_ANALYSIS.md](06-NOTIFICATIONS_ANALYSIS.md) |
-| `analysis_settings.ini` / `analysis_paths.sh` / secrets | [02-CONFIGURATION.md](02-CONFIGURATION.md) |
+| `analysis_settings.ini` / Docker proxy & cron / secrets | [02-CONFIGURATION.md](02-CONFIGURATION.md) |
 | NC vs SC vs FL analysis, PQPF/XMRG specs | [03-STATE_ANALYSIS.md](03-STATE_ANALYSIS.md) |
 | Something failed | [08-TROUBLESHOOTING.md](08-TROUBLESHOOTING.md) |
 | Spatial input prep (all states; FL ArcPy scripts) | [04-DATA_PREP_README.md](04-DATA_PREP_README.md) |

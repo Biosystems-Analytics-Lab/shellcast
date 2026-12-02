@@ -36,7 +36,7 @@ See [DATABASE_STORED_PROCEDURES.md](../../DATABASE_STORED_PROCEDURES.md#web-acco
 
 - [ ] Wire `NotificationEvent.log_email()` (NC) so outbound emails are logged in `notification_events`
 - [ ] Align FL/SC `POST /user-info` text opt-in/out timestamps with NC (preferences submit + SMS inbound)
-- [ ] If you use `shellcast_unified.all_users`, recreate the view from `create_unified_users_view.sql` after schema changes (e.g. after `email_consent` was dropped from all state DBs)
+- [ ] If you use a cross-state unified users view, recreate it from `create_unified_users_view.sql` after schema changes (e.g. after `email_consent` was dropped from all state DBs)
 
 ## Map and partner sites
 
@@ -46,3 +46,7 @@ See [DATABASE_STORED_PROCEDURES.md](../../DATABASE_STORED_PROCEDURES.md#web-acco
 ## Accessibility
 
 - [ ] Run an accessibility check on the web apps (map, preferences, sign-in) and fix high-impact issues
+
+## Tests
+
+- [ ] Add a **maintained** web unit/integration test suite (pytest or similar) that runs against the current `.env` / `app.yaml` config — only commit tests that pass in CI or a documented local command

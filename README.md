@@ -21,7 +21,7 @@ For more information, please visit [our informational page](https://sustainable-
 
 ## 1. Folders
 
-- **analysis** - Contains all of the code related to calculating probabilities and uploading them to the database. This code is logically separate from the rest of the codebase and runs on a dedicated production host (macOS iMac). For more information see [docs/analysis/README.md](docs/analysis/README.md) and [analysis/README.md](analysis/README.md).
+- **analysis** - Contains all of the code related to calculating probabilities and uploading them to the database. This code is logically separate from the web apps and runs in **Docker** on the production analysis host (Windows + Docker Desktop today). For more information see [docs/analysis/README.md](docs/analysis/README.md) and [analysis/README.md](analysis/README.md).
 - **analysis/shellcast-analysis/db_scripts** - SQL scripts to set up or inspect the database.
 - **docs** - Documentation for ShellCast (analysis guides, web guides, database, citation).
 - **web** - Code for the web application, hosted on Google App Engine.
@@ -56,7 +56,7 @@ GitHub (source code)
 ```mermaid
 flowchart TB
   subgraph external ["1. External data - NOAA"]
-    PQPF["PQPF GRIB<br/>NC, SC, FL"]
+    PQPF["PQPF GRIB via WPC PPP<br/>NC, SC, FL"]
     XMRG["XMRG rainfall<br/>FL only - daily totals"]
   end
 
@@ -70,7 +70,7 @@ flowchart TB
     direction LR
     subgraph left [" "]
       direction TB
-      subgraph analysis ["2-3. Analysis server - macOS iMac"]
+      subgraph analysis ["2-3. Analysis host - Docker"]
         AN["Calculate closure probabilities<br/>nc_main, sc_main, fl_main"]
         GMAIL["11. Gmail API<br/>forecast emails"]
         AN --> GMAIL
@@ -103,16 +103,16 @@ flowchart TB
   SMS --> BROWSER
 ```
 
-If the diagram above is blank in your editor, open **Markdown preview** (in Cursor/VS Code: preview pane, not the raw `.md` tab) or view this file on GitHub. Static copy:
+If the diagram above is blank in your editor, open **Markdown preview** (in Cursor/VS Code: preview pane, not the raw `.md` tab) or view this file on GitHub. The Mermaid diagram is the source of truth; static fallback:
 
 ![ShellCast architecture flow](docs/images/architecture_diagram.png)
 
 **Flow summary**
 
-1. **External data** — NOAA **PQPF** (all states) and **XMRG** daily rainfall (**Florida only**). See [docs/analysis/03-STATE_ANALYSIS.md](docs/analysis/03-STATE_ANALYSIS.md).
+1. **External data** — NOAA **PQPF** GRIBs from the WPC **PPP** portal (all states) and **XMRG** daily rainfall (**Florida only**). See [docs/analysis/03-STATE_ANALYSIS.md](docs/analysis/03-STATE_ANALYSIS.md).
 2. **Lease boundary inputs** — Each state maintains **preprocessed** lease and SHA boundary data (shapefiles under `data/pqpf/{nc,sc,fl}/inputs/`). Updates are manual when organizations publish new boundaries. See [docs/analysis/04-DATA_PREP_README.md](docs/analysis/04-DATA_PREP_README.md) and [docs/analysis/03-STATE_ANALYSIS.md](docs/analysis/03-STATE_ANALYSIS.md#spatial-inputs).
-3. **Analysis** — The production iMac runs `nc_main`, `sc_main`, and `fl_main`, combining those inputs with daily weather data to compute closure probabilities. See [docs/analysis/README.md](docs/analysis/README.md).
-4. **Database** — Results are written to **MySQL 8.0** on Cloud SQL. See [docs/DATABASE.md](docs/DATABASE.md).
+3. **Analysis** — The production **Docker** scheduler runs `nc_main`, `sc_main`, and `fl_main`, combining those inputs with daily weather data to compute closure probabilities. See [docs/analysis/README.md](docs/analysis/README.md) and [docs/analysis/05-DAILY_OPERATIONS.md](docs/analysis/05-DAILY_OPERATIONS.md).
+4. **Database** — Results are written to **MySQL 8.0** on Cloud SQL (one database per state). See [docs/DATABASE.md](docs/DATABASE.md).
 5. **Web** — State Flask apps on App Engine read the database and serve the map and account UI. See [docs/web/README.md](docs/web/README.md).
 6. **Users** — Growers use ShellCast in a browser; preferences and lease choices are stored in Cloud SQL.
 7. **Notifications** — Morning **email** via **Gmail API** (analysis); **SMS** via **Bandwidth** (web, NC orchestrates all states). See [docs/analysis/06-NOTIFICATIONS_ANALYSIS.md](docs/analysis/06-NOTIFICATIONS_ANALYSIS.md) and [docs/web/03-NOTIFICATIONS.md](docs/web/03-NOTIFICATIONS.md).
@@ -126,7 +126,7 @@ Instructions explaining how to perform a variety of tasks can be found in the fo
 - [docs/CITATION.md](docs/CITATION.md) — how to cite and give attribution to ShellCast source code
 - [docs/DATABASE.md](docs/DATABASE.md) — access, manage, and interact with the ShellCast database
 - [LICENSE.md](LICENSE.md) — ShellCast license
-- [docs/web/README.md](docs/web/README.md) — numbered web guides (`01-` … `07-`); [07-WEB_REFERENCE.md](docs/web/07-WEB_REFERENCE.md) has detailed legacy setup
+- [docs/web/README.md](docs/web/README.md) — numbered web guides (`01-` … `07-`); [07-WEB_REFERENCE.md](docs/web/07-WEB_REFERENCE.md) has the detailed web reference
 - [docs/analysis/06-NOTIFICATIONS_ANALYSIS.md](docs/analysis/06-NOTIFICATIONS_ANALYSIS.md) — Gmail API forecast email (analysis)
 - [docs/web/03-NOTIFICATIONS.md](docs/web/03-NOTIFICATIONS.md) — Bandwidth SMS and email unsubscribe (web)
 

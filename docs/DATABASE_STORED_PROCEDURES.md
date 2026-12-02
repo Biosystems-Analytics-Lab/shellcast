@@ -45,14 +45,14 @@ The database executes the **same** stored logic either way. Web apps do **not** 
 
 ## Running procedures in SQL
 
-Connect to the correct database first (`shellcast_nc`, `shellcast_fl`, or `shellcast_sc`). See [DATABASE.md](DATABASE.md) for Cloud SQL Proxy / Workbench setup.
+Connect to the correct **state** database first (`DB_NAME` from config). See [DATABASE.md](DATABASE.md) for Cloud SQL Proxy / Workbench setup.
 
 ### Basic syntax
 
 **No parameters:**
 
 ```sql
-USE shellcast_nc;
+USE your_state_db;
 
 CALL DeleteCmuProbsToday();
 CALL SelectCmuProbsToday();
@@ -62,7 +62,7 @@ CALL SelectUserLeaseProbsToday();
 **With parameters** (only where the procedure defines them):
 
 ```sql
-USE shellcast_nc;
+USE your_state_db;
 
 CALL DeleteUserByEmail('grower@example.com');
 ```
@@ -75,7 +75,7 @@ CALL DeleteUserByEmail('grower@example.com');
 ### Example: check today’s forecast before/after a test run
 
 ```sql
-USE shellcast_nc;
+USE your_state_db;
 
 -- How many probability rows exist for today?
 CALL SelectCmuProbsToday();
@@ -90,7 +90,7 @@ CALL SelectCmuProbsToday();
 ### Example: see who would be in scope for forecast emails
 
 ```sql
-USE shellcast_nc;
+USE your_state_db;
 
 CALL SelectUserLeaseProbsToday();
 ```
@@ -100,7 +100,7 @@ This does **not** send email; it only returns the joined rows (users with leases
 ### Example: list procedures that exist in the database
 
 ```sql
-SHOW PROCEDURE STATUS WHERE Db = 'shellcast_nc';
+SHOW PROCEDURE STATUS WHERE Db = 'your_state_db';
 ```
 
 ### Caution
@@ -389,7 +389,7 @@ These are **installed in the database** (or in schema scripts) but **no** analys
 **SQL:**
 
 ```sql
-USE shellcast_nc;
+USE your_state_db;
 CALL DeleteUserByEmail('grower@example.com');
 ```
 
@@ -452,7 +452,7 @@ Quick reference aligned with the master map above:
 
 | Object | In scripts | Used in code |
 |--------|------------|--------------|
-| `shellcast_unified.all_users` (VIEW) | `create_unified_users_view.sql` | Reporting / analytics only; not called by web or analysis Python |
+| Cross-state unified users **VIEW** (if created) | `create_unified_users_view.sql` | Reporting / analytics only; not called by web or analysis Python |
 | `notification_log` | NC, FL create scripts; commented out in SC create | **Analysis** appends after email sends; **not** used by web |
 | `notification_events` | NC create script | **Web** (NC SMS logging); FL/SC POST to NC log API |
 | `phone_service_providers` | Documented historically | **Removed** — never had a create script or code |
@@ -464,11 +464,11 @@ Quick reference aligned with the master map above:
 1. Edit the procedure in the correct `shellcast_create_db_{nc,fl,sc}.sql` (keep the three states consistent in *behavior*, not necessarily identical SQL).
 2. On Cloud SQL, run:
    ```sql
-   USE shellcast_nc;   -- or shellcast_fl / shellcast_sc
+   USE your_state_db;
    DROP PROCEDURE IF EXISTS SelectUserLeaseProbsToday;
    -- paste updated CREATE PROCEDURE ... from the script
    ```
-3. If you changed `users` columns on live databases (e.g. dropped legacy `email_consent`), run the matching `ALTER TABLE` on each state DB and recreate `shellcast_unified.all_users` from `create_unified_users_view.sql` if used.
+3. If you changed `users` columns on live databases (e.g. dropped legacy `email_consent`), run the matching `ALTER TABLE` on each state DB and recreate any cross-state unified users view from `create_unified_users_view.sql` if used.
 4. Run analysis notification tests / a dry-run email job in dev to confirm `filter_users_by_preferences()` still receives expected keys.
 
 See also [DATABASE.md](DATABASE.md) (tables and columns), [analysis/07-DEVELOPMENT.md](analysis/07-DEVELOPMENT.md), and [analysis/02-CONFIGURATION.md](analysis/02-CONFIGURATION.md) (`DB_STORED_PROCEDURE`).
