@@ -95,7 +95,7 @@ Longer or planning-oriented material lives in separate files under **`05-develop
 
 | Subsection file | Use when |
 |-----------------|----------|
-| [TODOs.md](05-development/TODOs.md) | High-level ideas for merging NC/SC/FL into one app |
+| [TODOs.md](05-development/TODOs.md) | Future work: consolidation, verification, map/UX, accessibility |
 | [CONSOLIDATION_INVENTORY.md](05-development/CONSOLIDATION_INVENTORY.md) | Comparing routes, templates, and JS/CSS across state apps before a refactor |
 | [SCRIPTS_README.md](05-development/SCRIPTS_README.md) | Running helper scripts under repo `scripts/` (staging cleanup, deploy helpers) |
 | [COMMANDS.md](05-development/COMMANDS.md) | `gcloud`, Cloud SQL proxy, staging cleanup command cheat sheet |

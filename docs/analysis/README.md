@@ -17,6 +17,7 @@ Files in this folder are **numbered** (`01-` … `08-`) so you can read them in 
 | 6 | [06-NOTIFICATIONS_ANALYSIS.md](06-NOTIFICATIONS_ANALYSIS.md) | Gmail emails from analysis; web unsubscribe |
 | 7 | [07-DEVELOPMENT.md](07-DEVELOPMENT.md) | Changing code and deploying to production |
 | 8 | [08-TROUBLESHOOTING.md](08-TROUBLESHOOTING.md) | Common failures |
+| — | [TODOs.md](TODOs.md) | Future work (input data updates, prep automation) |
 
 **Input datasets:** public overview is [04-DATA_PREP_README.md](04-DATA_PREP_README.md). File lists and schemas are in local [INPUT_DATA_INTERNAL.md](INPUT_DATA_INTERNAL.md) (gitignored).
 

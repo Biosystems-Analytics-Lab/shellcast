@@ -12,11 +12,9 @@ North Carolina and South Carolina input updates follow similar manual steps (rep
 
 File names, schemas, and the production inventory live in the **local** companion [INPUT_DATA_INTERNAL.md](INPUT_DATA_INTERNAL.md) (gitignored; not in the public repo).
 
-## ToDo
+## Future work
 
-- Consider an open-source GIS stack for any future automated prep workflow.
-
-
+See [TODOs.md](TODOs.md) (input data updates and related prep automation).
 
 ## Data Sources
 

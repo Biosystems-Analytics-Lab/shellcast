@@ -17,6 +17,7 @@ For more information, please visit [our informational page](https://sustainable-
 3. [Architecture Overview](#3-architecture-overview)
 4. [Documentation Overview](#4-documentation-overview)
 5. [Contact Information](#5-contact-information)
+6. [Future work](#6-future-work)
 
 ## 1. Folders
 
@@ -132,3 +133,10 @@ Instructions explaining how to perform a variety of tasks can be found in the fo
 ## 5. Contact Information
 
 If you have any questions, feedback, or suggestions please submit [GitHub issues](https://github.com/Biosystems-Analytics-Lab/shellcast/issues). You can also reach out to Makiko Shukunobe (mshukun at ncsu dot edu) or Natalie Nelson (nnelson4 at ncsu dot edu).
+
+## 6. Future work
+
+Planned improvements live in the area TODO lists (not duplicated here):
+
+- **Analysis** — [docs/analysis/TODOs.md](docs/analysis/TODOs.md) (e.g. input data updates)
+- **Web** — [docs/web/05-development/TODOs.md](docs/web/05-development/TODOs.md) (e.g. multi-camera map links, mobile legend/day selector, accessibility)

@@ -37,3 +37,12 @@ See [DATABASE_STORED_PROCEDURES.md](../../DATABASE_STORED_PROCEDURES.md#web-acco
 - [ ] Wire `NotificationEvent.log_email()` (NC) so outbound emails are logged in `notification_events`
 - [ ] Align FL/SC `POST /user-info` text opt-in/out timestamps with NC (preferences submit + SMS inbound)
 - [ ] If you use `shellcast_unified.all_users`, recreate the view from `create_unified_users_view.sql` after schema changes (e.g. after `email_consent` was dropped from all state DBs)
+
+## Map and partner sites
+
+- [ ] **Multi-camera links** — Some camera sites have more than one view (e.g. FL `url` / `url_1` in `partner_sites_*.geojson`). Popups currently expose only one camera link; show all available camera URLs for a location
+- [ ] **Mobile legend / day selector** — Map legend and day selector are awkward on small screens; redesign for mobile usability (`legends-dayselector.js` / related map UI)
+
+## Accessibility
+
+- [ ] Run an accessibility check on the web apps (map, preferences, sign-in) and fix high-impact issues
