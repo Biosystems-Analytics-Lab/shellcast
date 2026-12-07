@@ -11,7 +11,6 @@ import pandas as pd
 import utils
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from itsdangerous import URLSafeTimedSerializer
@@ -312,9 +311,9 @@ class GmailServices:
 
     def get_authenticated_gmail_service(self):
         """
-        Gmail API service with OAuth2 for a desktop app: load the saved token,
-        refresh it if expired, or open the browser once for a new token, then save
-        the token as plain JSON (gitignored).
+        Gmail API service with OAuth2: load the saved token and refresh it if expired,
+        saving the refreshed token as plain JSON (gitignored). This never starts a
+        login. Create the token once with ``authorize_gmail.py``.
 
         Returns:
             Gmail API service object
@@ -335,11 +334,10 @@ class GmailServices:
                 logger.info("Refreshing expired credentials")
                 creds.refresh(Request())
             else:
-                logger.info("No valid credentials found, starting OAuth flow")
-                flow = InstalledAppFlow.from_client_secrets_file(
-                    self.config.gmail_api_credential_file, self.config.scopes
+                raise RuntimeError(
+                    f"No valid Gmail token in {self.config.token_file}. "
+                    "Run authorize_gmail.py to create it."
                 )
-                creds = flow.run_local_server(port=0)
 
             try:
                 with open(self.config.token_file, "w", encoding="utf-8") as token:
