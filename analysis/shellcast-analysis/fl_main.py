@@ -19,6 +19,7 @@ if __name__ == "__main__":
     run_state_analysis(
         STATE,
         FLPQPF,
-        before=lambda: TPXMRG(STATE, 7).main(),
+        # End XMRG window at 05Z so the 6:40 AM ET job does not race 06Z.
+        before=lambda: TPXMRG(STATE, 6).main(),
         prob_only_today=True,
     )

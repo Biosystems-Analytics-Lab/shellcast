@@ -4,8 +4,8 @@ xmrg_proc.sh.
 
 Notes: Florida's maximum accumulation of total precipitation is 7 days. The ShellCast
 forecasts the total precipitation for today. The forecast today and 6 days of past data
-make up a total of 7 days. Due to PQPF data availability, ShellCast defines a day as the
-period between 7 am and 24 hours prior.
+make up a total of 7 days. Operationally the XMRG window ends at 05Z (hour_from=6) so
+the 6:40 AM ET cron run does not depend on 06Z, which is often posted after job start.
 """
 
 import gzip
@@ -49,10 +49,9 @@ class TPXMRG:
 
         Args:
             state (str): Abbreviated state name in upper case.
-            hour_from (int): Hours in 24 hours format. 7:00 AM should be the setting
-                for ShelCast. In this case, input is 7. Due to limited availability of
-                data in the afternoon for 7 AM data, you might need to adjust your
-                development environment time.
+            hour_from (int): End of the XMRG window in Eastern local hour. Required
+                files run through (hour_from - 1)Z. Production uses 6 so the newest
+                file is 05Z (available before the 6:40 AM ET job).
         """
         self.state = state.upper()
         self.tp_proc_sh = os.path.join(os.path.dirname(__file__), "xmrg_proc.sh")
@@ -303,5 +302,5 @@ class TPXMRG:
 
 
 if __name__ == "__main__":
-    tpxmrg = TPXMRG("FL", 7)
+    tpxmrg = TPXMRG("FL", 6)
     tpxmrg.main()
