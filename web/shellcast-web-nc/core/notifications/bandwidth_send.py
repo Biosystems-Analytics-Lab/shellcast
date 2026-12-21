@@ -4,6 +4,7 @@ This module focuses only on talking to Bandwidth and returning results.
 Logging to NotificationEvent or NC is handled by the caller in each app.
 """
 
+import logging
 import os
 import time
 from typing import List, Optional, Sequence, Tuple
@@ -37,16 +38,24 @@ def send_sms_single(
     Returns:
         Bandwidth API response on success, None on failure or missing config.
     """
-    bw_username = os.getenv("BW_USERNAME")
-    bw_password = os.getenv("BW_PASSWORD")
+    bw_client_id = os.getenv("BW_CLIENT_ID")
+    bw_client_secret = os.getenv("BW_CLIENT_SECRET")
     bw_account_id = os.getenv("BW_ACCOUNT_ID")
     bw_application_id = os.getenv("BW_APPLICATION_ID")
     bw_from_number = os.getenv("BW_NUMBER")
     if not all(
-        [bw_username, bw_password, bw_account_id, bw_application_id, bw_from_number]
+        [
+            bw_client_id,
+            bw_client_secret,
+            bw_account_id,
+            bw_application_id,
+            bw_from_number,
+        ]
     ):
         return None
-    configuration = bandwidth.Configuration(username=bw_username, password=bw_password)
+    configuration = bandwidth.Configuration(
+        client_id=bw_client_id, client_secret=bw_client_secret
+    )
     with bandwidth.ApiClient(configuration) as api_client:
         messages_api = bandwidth.MessagesApi(api_client)
         normalized_to = _normalize_outbound_number(to_number)
@@ -80,13 +89,15 @@ def send_sms_batch(
     if not users_to_notify:
         return []
 
-    bw_username = os.getenv("BW_USERNAME")
-    bw_password = os.getenv("BW_PASSWORD")
+    bw_client_id = os.getenv("BW_CLIENT_ID")
+    bw_client_secret = os.getenv("BW_CLIENT_SECRET")
     bw_account_id = os.getenv("BW_ACCOUNT_ID")
     bw_application_id = os.getenv("BW_APPLICATION_ID")
     bw_from_number = os.getenv("BW_NUMBER")
 
-    configuration = bandwidth.Configuration(username=bw_username, password=bw_password)
+    configuration = bandwidth.Configuration(
+        client_id=bw_client_id, client_secret=bw_client_secret
+    )
     results: List[Tuple[int, str, bool, str]] = []
 
     with bandwidth.ApiClient(configuration) as api_client:
@@ -106,7 +117,7 @@ def send_sms_batch(
                 message_id = response.id if response else None
                 results.append((user_id, phone_number, True, message_id))
             except Exception:
-                # Caller is responsible for logging the error details.
+                logging.exception("Bandwidth SMS send failed for user %s", user_id)
                 results.append((user_id, phone_number, False, None))
 
             if sleep_seconds > 0:

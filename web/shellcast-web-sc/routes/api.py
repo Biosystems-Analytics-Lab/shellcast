@@ -507,7 +507,7 @@ def _handle_inbound_message_sc(from_number, text, message_id):
     # HELP keyword - send help message
     text_upper = text.strip().upper()
     if text_upper == "HELP":
-        logging.info(f"Sending help message to {from_number}")
+        logging.info("Sending help message")
         try:
             _send_bandwidth_message_single(from_number, HELP_MESSAGE)
             logging.info("Help message sent successfully")

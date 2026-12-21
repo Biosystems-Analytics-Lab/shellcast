@@ -603,9 +603,20 @@ def bandwidth_log_event():
         return "", 500
 
 
-def _handle_delivery_success(message_id, to_number):
+def _user_id_for_message(message_id):
+    if not message_id:
+        return None
+    event = NotificationEvent.query.filter_by(message_id=message_id).first()
+    return event.user_id if event else None
+
+
+def _handle_delivery_success(message_id, _to_number):
     """Handle successful SMS delivery callback."""
-    logging.info(f"Message {message_id} delivered successfully to {to_number}")
+    logging.info(
+        "Message %s delivered successfully for user %s",
+        message_id,
+        _user_id_for_message(message_id),
+    )
 
     if message_id:
         event = NotificationEvent.query.filter_by(message_id=message_id).first()
@@ -614,10 +625,14 @@ def _handle_delivery_success(message_id, to_number):
             db.session.commit()
 
 
-def _handle_delivery_failure(message_id, to_number, error_code, description):
+def _handle_delivery_failure(message_id, _to_number, error_code, description):
     """Handle failed SMS delivery callback."""
     logging.error(
-        f"Message {message_id} failed to {to_number}: {description} (Code: {error_code})"
+        "Message %s failed for user %s: %s (Code: %s)",
+        message_id,
+        _user_id_for_message(message_id),
+        description,
+        error_code,
     )
 
     if message_id:
@@ -665,7 +680,7 @@ def _handle_inbound_message(from_number, text, message_id):
     # Handle HELP keyword
     text_upper = text.strip().upper()
     if text_upper == "HELP":
-        logging.info(f"Sending help message to {from_number}")
+        logging.info("Sending help message")
         try:
             _send_bandwidth_message_single(from_number, HELP_MESSAGE)
             logging.info("Help message sent successfully")

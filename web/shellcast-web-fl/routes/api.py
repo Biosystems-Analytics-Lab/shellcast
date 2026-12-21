@@ -508,7 +508,7 @@ def _handle_inbound_message_fl(from_number, text, message_id):
     # HELP keyword - send help message
     text_upper = text.strip().upper()
     if text_upper == "HELP":
-        logging.info(f"Sending help message to {from_number}")
+        logging.info("Sending help message")
         help_message = (
             "Thank you for reaching out to ShellCast. For support, please email us at "
             "shellcastapp@ncsu.edu. Reply STOP to opt out."

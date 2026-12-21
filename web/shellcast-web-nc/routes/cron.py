@@ -123,9 +123,9 @@ def _send_bandwidth_message_bulk(users_to_notify):
         db.session.add(event)
         results.append((user_id, phone_number, success, message_id))
         if success:
-            logging.info(f"SMS sent to {phone_number} for user {user_id}")
+            logging.info(f"SMS sent for user {user_id}")
         else:
-            logging.error(f"Failed to send SMS to {phone_number}")
+            logging.error(f"Failed to send SMS for user {user_id}")
 
     db.session.commit()
     return results
@@ -369,9 +369,8 @@ def smoke_test_sms():
         )
         msg_id = response.id if response else None
         logging.info(
-            "smoke_test_sms: SMS sent to user_id=%s phone=%s message_id=%s",
+            "smoke_test_sms: SMS sent to user_id=%s message_id=%s",
             user.id,
-            phone_e164,
             msg_id,
         )
 
