@@ -39,7 +39,7 @@ analysis/shellcast-analysis/wgrib2/
 # Local analysis helper scripts (not the pytest suite under src/tests/)
 analysis/shellcast-analysis/tests/
 **/lease_db_data.py
-node_modules/
+**/node_modules/
 **/instance/
 # Frontend Node build metadata and scripts for web apps
 web/shellcast-web-*/package-lock.json
@@ -80,5 +80,3 @@ venv/
 **/app.yaml
 
 .python-version
-
-**/static/lib/ol.js

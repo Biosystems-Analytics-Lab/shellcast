@@ -156,7 +156,7 @@ Also ensure the App Engine service is **linked to the Cloud SQL instance** in GC
 
 ## 5. OpenLayers map assets
 
-The map pages load OpenLayers from `static/lib/ol.js` and `static/lib/ol.css`. Those files are **built from npm**, not checked into git (`ol.js` is gitignored).
+The map pages load OpenLayers from `static/lib/ol.js` and `static/lib/ol.css`. Those files are built from npm and committed so a deploy includes the map library. Rebuild and copy them when upgrading OpenLayers.
 
 | Item | Value |
 |------|-------|
@@ -189,7 +189,7 @@ cp static/lib/ol.css ../shellcast-web-fl/static/lib/
 
 ### Verify
 
-Reload the map page. If the browser console shows **`ol is not defined`**, `static/lib/ol.js` is missing — run `npm run build` again.
+Reload the map page. If the browser console shows **`ol is not defined`**, `static/lib/ol.js` is missing — run `npm run build` again and copy the files to SC and FL.
 
 ---
 
