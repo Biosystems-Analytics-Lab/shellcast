@@ -2,6 +2,7 @@
 
 import logging
 
+import utils
 from constants import DB_CONFIG_SECTION
 from management import DirectoryConfig, NotificationConfig
 from notifications import send_user_notifications
@@ -48,6 +49,8 @@ def run_state_analysis(
     logger.info(BANNER)
     logger.info(f"\tStart {state} ShellCast Analysis")
     logger.info(BANNER)
+
+    utils.set_run_state(state)
 
     if before is not None:
         before()

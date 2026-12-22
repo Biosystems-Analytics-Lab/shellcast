@@ -67,6 +67,7 @@ class PQPFProcs:
         if missing:
             msg = f"Input files missing in {self.inputs_dir}: {missing}"
             logger.error(msg)
+            utils.record_run_problem(msg)
             utils.send_email(msg, self.state)
             sys.exit(1)
         logger.info(f"{len(os.listdir(self.inputs_dir))} files in inputs folder.")
@@ -268,6 +269,7 @@ class PQPFProcs:
         if unknown:
             msg = f"PQPF bands not available on the portal: {unknown}"
             logger.error(msg)
+            utils.record_run_problem(msg)
             utils.send_email(msg, self.state)
             sys.exit(1)
         chosen = None
@@ -300,6 +302,7 @@ class PQPFProcs:
         if chosen is None:
             msg = f"No usable PPP forecast cycle found. Skipped: {'; '.join(skipped)}."
             logger.error(msg)
+            utils.record_run_problem(msg)
             self.email_developers_once(msg)
             sys.exit(1)
         cycle_dt, plan, missing = chosen
@@ -519,19 +522,23 @@ class PQPFProcs:
             logger.info(f"Date of data: {self.outfile_date}")
             logger.info(utils.done_str)
             if not to_db_bool:
-                self.email_developers_once(
+                msg = (
                     f"The PPP data is dated {self.outfile_date}, not today "
                     f"({today_str} UTC), so the analysis ran but nothing was saved to "
                     "the database."
                 )
+                utils.record_run_problem(msg)
+                self.email_developers_once(msg)
             return to_db_bool
         else:
             msg = "All GRB files need to have the same date."
             logger.error(msg)
-            self.email_developers_once(
+            detail = (
                 f"{msg} Found dates: {sorted(unique_dates) or 'no PPP files'}. The "
                 "analysis did not run and nothing was saved to the database."
             )
+            utils.record_run_problem(detail)
+            self.email_developers_once(detail)
             sys.exit(0)
 
     def small_grib(self, grb_fpath):

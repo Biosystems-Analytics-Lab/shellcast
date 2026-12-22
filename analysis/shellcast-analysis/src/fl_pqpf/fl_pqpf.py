@@ -215,6 +215,7 @@ class FLPQPF(StatePQPFBase):
         logger.info(f"Found TIFF files: {len(tiffs)}")
         if len(tiffs) == 0:
             logger.error("No TP outputs found")
+            utils.record_run_problem("No TP outputs found")
             sys.exit(1)
 
     def get_season_now(self, in_csv_fpath, out_csv_fpath):

@@ -27,6 +27,8 @@ not_saved_today_msg = (
     f"Raw GRB files date is not today. {'!' * 5} DATA NOT SAVED IN DATABASE {'!' * 5}"
 )
 logger = logging.getLogger(__name__)
+# Set by run_state_analysis so a failure can be written for check_saved.py.
+_run_state = None
 
 
 def error_log(err):
@@ -65,7 +67,61 @@ def error_process(message: str, error):
     """
     logger.error(message)
     error_log(error)
+    detail = str(error).strip()
+    record_run_problem(f"{message} {detail}".strip() if detail else message)
     sys.exit(1)
+
+
+def problem_path(state):
+    """Path of the file that stores why a state's analysis did not save today."""
+    return os.path.join(ct.ROOT_DIR, "logs", f"{state.lower()}_problem.txt")
+
+
+def set_run_state(state):
+    """Remember which state is running, and clear yesterday's failure note."""
+    global _run_state
+    _run_state = state.upper() if state else None
+    if _run_state:
+        try:
+            os.remove(problem_path(_run_state))
+        except FileNotFoundError:
+            pass
+
+
+def record_run_problem(message, state=None):
+    """
+    Write why this state's analysis did not save, for the check_saved.py email.
+    Args:
+        message (str): Reason to include in the developer alert
+        state (str | None): State abbreviation; default is the state now running
+    """
+    state = (state or _run_state or "").upper()
+    if not state or not message:
+        return
+    path = problem_path(state)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    today = datetime.now().strftime("%Y-%m-%d")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"{today}\n{message.strip()}\n")
+
+
+def read_run_problem(state, today=None):
+    """
+    Reason recorded for this state today, or None.
+    Args:
+        state (str): State abbreviation
+        today (str | None): Date stamp YYYY-MM-DD; default is today
+    """
+    today = today or datetime.now().strftime("%Y-%m-%d")
+    try:
+        with open(problem_path(state), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    if not lines or lines[0] != today:
+        return None
+    text = "\n".join(lines[1:]).strip()
+    return text or None
 
 
 def get_connection_string(config_db, db_name):
@@ -519,6 +575,7 @@ def save_to_db(connect_str, csv_path, state=None) -> None:
         error_process(msg, e)
     if problem:
         logger.error(f"Data not saved correctly: {problem}")
+        record_run_problem(problem, state)
         send_email(f"{state} analysis ran but the data was NOT saved: {problem}", state)
 
 

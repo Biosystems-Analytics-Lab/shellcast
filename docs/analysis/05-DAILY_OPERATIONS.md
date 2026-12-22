@@ -79,6 +79,7 @@ First-time Docker login and credentials mount: [01-GETTING_STARTED.md](01-GETTIN
 | Path | Content |
 |------|---------|
 | `shellcast-analysis/logs/cron.log` | Full scheduled job output |
+| `shellcast-analysis/logs/<state>_problem.txt` | Why that state did not save today, when the run recorded a reason |
 | `shellcast-analysis/logs/host_check.log` | 7:00 AM saved-data check |
 | `shellcast-analysis/logs/ppp_used.txt` | Written by `pqpf_procs` each PQPF run: cycle and forecast hours used (and skipped cycles) |
 | `shellcast-analysis/logs/ppp_f_hours.txt` | Written by `pqpf_procs` while listing the portal: forecast hours online per cycle |

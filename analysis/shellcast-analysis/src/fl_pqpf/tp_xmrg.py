@@ -84,6 +84,7 @@ class TPXMRG:
 
         except Exception as e:
             logger.error(e)
+            utils.record_run_problem(f"Could not list required XMRG files: {e}")
             sys.exit(1)
 
     def list_existing_tp_data(self) -> List[str]:
@@ -294,11 +295,31 @@ class TPXMRG:
             if hours > 0:
                 subprocess.call(self.tp_proc_sh, shell=True)
             else:
-                raise MissingTPGRBsError
+                missing = missing_tp_file_names(checked_inventory)
+                if missing:
+                    raise MissingTPGRBsError(
+                        "XMRG file not found on NOAA FTP: " + ", ".join(missing)
+                    )
+                raise MissingTPGRBsError("Required XMRG files are incomplete.")
 
         except Exception as e:
             msg = "XMRG processing failed."
             utils.error_process(msg, e)
+
+
+def missing_tp_file_names(data_inventory, last_day=5):
+    """
+    Names of required XMRG files that are not in tp/raw, for days 1 through last_day.
+    Day 6 is omitted: an incomplete oldest day still allows a 5-day accumulation.
+    """
+    names = []
+    for item in data_inventory:
+        if item["day"] > last_day:
+            continue
+        for ele in item["values"]:
+            if not ele["exists"]:
+                names.append(ele["tpxmrg_name"])
+    return names
 
 
 if __name__ == "__main__":

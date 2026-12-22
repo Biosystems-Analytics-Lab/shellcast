@@ -28,7 +28,8 @@ Common issues when running `shellcast-analysis` locally or on the production **D
 
 | Symptom | Things to check |
 |---------|------------------|
-| No TP outputs | XMRG step in `fl_main.py` / `tp_xmrg.py`; `data/tp/` inventory |
+| No TP outputs | XMRG step in `fl_main.py` / `tp_xmrg.py`; `data/tp/` inventory. The developer alert includes the missing file, e.g. `XMRG file not found on NOAA FTP: xmrg1221202612z.grb` |
+| Developer alert: no probabilities saved today | The same email now includes `Why:` when the run recorded a reason. See `shellcast-analysis/logs/<state>_problem.txt` and, for Florida, `data/tp/tpxmrg_inventory.json` |
 | “Input files missing in …” | The lease shapefile named in `[FL] LEASE_SHP` (`.shp`, `.shx`, `.dbf`) is not in `data/pqpf/fl/inputs/`. Inputs are local files only; copy them there (see [02-CONFIGURATION.md](02-CONFIGURATION.md)) |
 | cnvgrib / CDO errors | [01-GETTING_STARTED.md](01-GETTING_STARTED.md) §6 install; [03-STATE_ANALYSIS.md](03-STATE_ANALYSIS.md#xmrg-processing-xmrg_procsh) |
 
